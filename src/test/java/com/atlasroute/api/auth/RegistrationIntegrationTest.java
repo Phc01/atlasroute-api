@@ -77,6 +77,44 @@ class RegistrationIntegrationTest {
     }
 
     @Test
+    void shouldStripUnicodeSpacesAroundEmailBeforeSaving() throws Exception {
+        // Arrange
+        var body = """
+                {"name": "Ana", "email": "\\u3000Ana@AtlasRoute.com\\u2003", "password": "senha-forte-123"}
+                """;
+
+        // Act
+        var result = mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+
+        // Assert
+        result.andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value("ana@atlasroute.com"));
+        assertThat(userRepository.findByEmail("ana@atlasroute.com")).isPresent();
+    }
+
+    @Test
+    void shouldRegisterEmailWithDottedCapitalIThatStillFitsAfterLowercase() throws Exception {
+        // Arrange
+        var email = "İana@atlasroute.com";
+        var body = """
+                {"name": "Ana", "email": "%s", "password": "senha-forte-123"}
+                """.formatted(email);
+
+        // Act
+        var result = mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+
+        // Assert
+        var expected = email.toLowerCase(java.util.Locale.ROOT);
+        result.andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value(expected));
+        assertThat(userRepository.findByEmail(expected)).isPresent();
+    }
+
+    @Test
     void shouldRegisterAndStoreBcryptHashInDatabase() throws Exception {
         // Arrange
         var body = """

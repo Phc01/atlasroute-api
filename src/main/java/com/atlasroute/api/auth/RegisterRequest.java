@@ -31,7 +31,7 @@ public record RegisterRequest(
 
     public RegisterRequest {
         name = name == null ? null : name.strip();
-        email = email == null ? null : User.normalizeEmail(email);
+        email = email == null ? null : User.normalizeEmail(email.strip());
     }
 
     /** Evita que a senha apareça em logs se o objeto for impresso. */
