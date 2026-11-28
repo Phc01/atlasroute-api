@@ -158,6 +158,21 @@ O Claude Code pode atuar como **orquestrador**: outros agentes rodam no Orca, ca
 worktree e terminal, e são controlados pelo **Orca CLI** (sempre com `--json`, lendo a saída
 antes do próximo passo). Só usar quando o Pedro pedir para criar ou usar bots.
 
+### Bots que já existem (chats do Orca)
+
+| Bot | Sessão (`orca_session_id:`) | Papel |
+|---|---|---|
+| Triagem de issues do GitHub | `0c0ce0b4-edc7-4e02-9734-939bf26700db` | Triagem de issues novas: labels, duplicadas, o que falta |
+| Revisão de pull request | `2a8cd3af-a154-441e-91f7-6c98c8305050` | Revisa os PRs (a automação dele não recebe os eventos de PR: pedir a revisão por mensagem) |
+| Investigação de bug | `23107aa8-fc4a-49f1-a13b-a0cd6867b1a8` | Abre workers que leem o código e reproduzem bugs, só leitura; passa os achados para a triagem abrir a issue e avisa o Claude Code |
+
+- Falar com eles por `orca orchestration send --to "orca_session_id:<id>" --type question --body-file <arquivo> --json`
+  (bots só aceitam `question`, `status` ou `handoff`); a resposta chega por mensagem do Orca.
+- Avisos "ended its turn without answering" costumam ser intermediários: a resposta vem depois.
+- Padrão de cada tarefa: issue → mensagem para a triagem → branch a partir da `main` atualizada → PR →
+  mensagem para a revisão → aplicar o que fizer sentido → merge com o "sim" do Pedro.
+- Bug que o bot de investigação reportar: conferir com um teste antes de corrigir.
+
 ### Antes de começar
 - Conferir o CLI: `orca status --json` (rodar num terminal aberto dentro do Orca)
 - Listar worktrees existentes: `orca worktree ps --json` e pegar o `repoId` do atlasroute-api
