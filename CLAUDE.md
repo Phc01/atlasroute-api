@@ -128,7 +128,12 @@ Repositório: https://github.com/Phc01/atlasroute-api
 - `@WebMvcTest` sempre com `controllers = ...`: sem filtro o slice carrega todos os controllers.
 - Testes de controller usam `@AutoConfigureMockMvc(addFilters = false)`; as regras de acesso
   ficam no `SecurityConfigTest` (filtro real + tokens reais do `JwtService`).
-- Não há cadastro de ADMIN pela API (todo cadastro é DRIVER): para ter um ADMIN, alterar
+- ADMIN inicial (issue #16, `feature/admin-bootstrap`): `user/AdminBootstrap` (ApplicationRunner)
+  cria um ADMIN ao subir quando não existe nenhum, com `ADMIN_EMAIL`, `ADMIN_PASSWORD` e `ADMIN_NAME`
+  (`atlasroute.admin.*`); sem ADMIN e sem as variáveis a aplicação não sobe; e-mail já usado por um
+  não-ADMIN também impede (não promove ninguém). Perfil `dev`: `admin@atlasroute.dev` /
+  `admin-dev-2026`; testes: `admin@atlasroute.test`. Testes que contam usuários limpam a tabela antes.
+  Fora isso, todo cadastro pela API é DRIVER; para promover alguém, alterar
   `users.role` no banco.
 - `UserRepository.findByEmail`/`existsByEmail` normalizam o e-mail na consulta (`lower(trim())`),
   então o service passa o e-mail como foi digitado; o banco rejeita e-mail não normalizado

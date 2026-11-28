@@ -3,3 +3,6 @@ atlasroute:
   security:
     jwt:
       secret: atlasroute-test-secret-somente-para-testes-0123456789
+  admin:
+    email: admin@atlasroute.test
+    password: admin-test-123
