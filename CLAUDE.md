@@ -118,7 +118,9 @@ Repositório: https://github.com/Phc01/atlasroute-api
   mudou para o pacote `user`).
 - Tarefa 6 (issue #9, `test/auth-integration`): `auth/AuthFlowIntegrationTest`, fluxo completo só por
   HTTP com PostgreSQL real (cadastrar → logar → `/users/me`; 401 sem token; 403 de DRIVER em rota
-  ADMIN; promoção a ADMIN só vale com login novo). 68 testes passando. Com ela a etapa 2 termina;
+  ADMIN; promoção a ADMIN só vale com login novo; `role` no corpo do cadastro é ignorado; e-mail
+  em outra caixa no login; 409 de e-mail repetido; 404 de usuário removido com token válido).
+  72 testes passando. Com ela a etapa 2 termina;
   próximo passo: planejar a etapa 3 (cadastros) e criar as issues.
 - `@WebMvcTest` sempre com `controllers = ...`: sem filtro o slice carrega todos os controllers.
 - Testes de controller usam `@AutoConfigureMockMvc(addFilters = false)`; as regras de acesso

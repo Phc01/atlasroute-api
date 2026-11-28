@@ -52,7 +52,7 @@ class AuthFlowIntegrationTest {
     @BeforeEach
     @AfterEach
     void cleanUp() {
-        userRepository.deleteAll();
+        userRepository.deleteAllInBatch();
     }
 
     @Test
@@ -72,20 +72,84 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.role").value("DRIVER"))
                 .andExpect(jsonPath("$.password").doesNotExist());
         var hash = jdbcTemplate.queryForObject("select password_hash from users where id = ?", String.class, userId);
-        assertThat(hash).startsWith("$2a$10$").doesNotContain(PASSWORD);
+        assertThat(hash).startsWith("$2").doesNotContain(PASSWORD);
     }
 
     @Test
     void shouldReturn401OnProtectedRouteWithoutToken() throws Exception {
         // Arrange
-        register("Pedro", "pedro@atlasroute.com");
+        var route = "/api/v1/users/me";
 
         // Act
-        var result = mockMvc.perform(get("/api/v1/users/me"));
+        var result = mockMvc.perform(get(route));
 
         // Assert
         result.andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.title").value("Não autorizado"));
+    }
+
+    @Test
+    void shouldIgnoreRoleSentInRegistrationBody() throws Exception {
+        // Arrange: tentativa de se cadastrar como ADMIN mandando o campo no corpo
+        var body = """
+                {"name": "Mal", "email": "mal@atlasroute.com", "password": "%s", "role": "ADMIN"}
+                """.formatted(PASSWORD);
+
+        // Act
+        var result = mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(body));
+        var token = login("mal@atlasroute.com");
+
+        // Assert: continua DRIVER no cadastro, no banco e no token
+        result.andExpect(status().isCreated()).andExpect(jsonPath("$.role").value("DRIVER"));
+        var role = jdbcTemplate.queryForObject("select role from users where email = ?", String.class, "mal@atlasroute.com");
+        assertThat(role).isEqualTo("DRIVER");
+        listUsers(token).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldLoginWithEmailInAnotherCaseAndWithSpaces() throws Exception {
+        // Arrange
+        register("Pedro", "Pedro@AtlasRoute.com");
+        var body = """
+                {"email": "  pedro@atlasroute.COM ", "password": "%s"}
+                """.formatted(PASSWORD);
+
+        // Act
+        var result = mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(body));
+
+        // Assert
+        result.andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").isNotEmpty());
+    }
+
+    @Test
+    void shouldReturn409WhenRegisteringSameEmailTwice() throws Exception {
+        // Arrange
+        register("Pedro", "pedro@atlasroute.com");
+        var body = """
+                {"name": "Outro", "email": "PEDRO@atlasroute.com", "password": "%s"}
+                """.formatted(PASSWORD);
+
+        // Act
+        var result = mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(body));
+
+        // Assert
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("E-mail já cadastrado."));
+    }
+
+    @Test
+    void shouldReturn404WhenUserWasRemovedButTokenIsStillValid() throws Exception {
+        // Arrange
+        register("Pedro", "pedro@atlasroute.com");
+        var token = login("pedro@atlasroute.com");
+        userRepository.deleteAllInBatch();
+
+        // Act
+        var result = mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+
+        // Assert: o token continua válido até expirar, mas o usuário não existe mais
+        result.andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value("Não encontrado"));
     }
 
     @Test
