@@ -153,6 +153,19 @@ class UserRepositoryTest {
     }
 
     @Test
+    void shouldAcceptCharactersAboveSpaceThatJavaTrimKeeps() {
+        // Arrange
+        var sql = "INSERT INTO users (name, email, password_hash, role, created_at) "
+                + "VALUES ('Seed', ?, 'hash', 'DRIVER', now())";
+
+        // Act
+        var inserted = jdbcTemplate.update(sql, "\u0085c1@atlasroute.com");
+
+        // Assert
+        assertThat(inserted).isEqualTo(1);
+    }
+
+    @Test
     void shouldAcceptNormalizedEmailInsertedOutsideTheApplication() {
         // Arrange
         var sql = "INSERT INTO users (name, email, password_hash, role, created_at) "
