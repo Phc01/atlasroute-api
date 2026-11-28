@@ -132,6 +132,20 @@ class AdminBootstrapTest {
     }
 
     @Test
+    void shouldFailWhenEmailExceeds255CharactersAfterNormalization() {
+        // Arrange
+        var email = "İ".repeat(64) + "@" + "a".repeat(60) + "." + "b".repeat(60) + "." + "c".repeat(60) + ".com";
+        var bootstrap = bootstrap(new AdminProperties(null, email, "senha-admin-123"));
+        when(userRepository.existsByRole(Role.ADMIN)).thenReturn(false);
+
+        // Act + Assert
+        assertThatThrownBy(bootstrap::ensureAdminExists)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ADMIN_EMAIL deve ter no máximo 255");
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
     void shouldFailWhenEmailIsSetButPasswordIsMissing() {
         // Arrange
         var bootstrap = bootstrap(new AdminProperties(null, "admin@atlasroute.com", null));

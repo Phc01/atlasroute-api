@@ -77,7 +77,7 @@ class AuthControllerTest {
         var captor = ArgumentCaptor.forClass(RegisterRequest.class);
         verify(registrationService).register(captor.capture());
         assertThat(captor.getValue().name()).isEqualTo("Pedro");
-        assertThat(captor.getValue().email()).isEqualTo("Pedro@AtlasRoute.com");
+        assertThat(captor.getValue().email()).isEqualTo("pedro@atlasroute.com");
         assertThat(captor.getValue().password()).as("a senha não é alterada").isEqualTo(" senha-forte-123 ");
     }
 

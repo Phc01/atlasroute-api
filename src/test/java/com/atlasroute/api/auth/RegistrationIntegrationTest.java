@@ -54,6 +54,29 @@ class RegistrationIntegrationTest {
     }
 
     @Test
+    void shouldReturn400WhenEmailExceeds255CharactersOnlyAfterLowercase() throws Exception {
+        // Arrange
+        var local = "İ".repeat(64);
+        var domain = "a".repeat(60) + "." + "b".repeat(60) + "." + "c".repeat(60) + ".com";
+        var email = local + "@" + domain;
+        var body = """
+                {"name": "Pedro", "email": "%s", "password": "senha-forte-123"}
+                """.formatted(email);
+
+        // Act
+        var result = mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+
+        // Assert
+        assertThat(email.length()).isLessThanOrEqualTo(255);
+        assertThat(email.toLowerCase(java.util.Locale.ROOT).length()).isGreaterThan(255);
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("email"));
+        assertThat(userRepository.count()).isZero();
+    }
+
+    @Test
     void shouldRegisterAndStoreBcryptHashInDatabase() throws Exception {
         // Arrange
         var body = """

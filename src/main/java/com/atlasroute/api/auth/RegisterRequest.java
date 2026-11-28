@@ -1,5 +1,6 @@
 package com.atlasroute.api.auth;
 
+import com.atlasroute.api.user.User;
 import com.atlasroute.api.validation.MaxUtf8Bytes;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -30,7 +31,7 @@ public record RegisterRequest(
 
     public RegisterRequest {
         name = name == null ? null : name.strip();
-        email = email == null ? null : email.strip();
+        email = email == null ? null : User.normalizeEmail(email);
     }
 
     /** Evita que a senha apareça em logs se o objeto for impresso. */

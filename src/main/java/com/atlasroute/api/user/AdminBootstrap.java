@@ -19,6 +19,7 @@ public class AdminBootstrap implements ApplicationRunner {
     static final int MIN_PASSWORD_LENGTH = 8;
     static final int MAX_PASSWORD_BYTES = 72;
     static final int MAX_NAME_LENGTH = 120;
+    static final int MAX_EMAIL_LENGTH = 255;
 
     private static final Logger log = LoggerFactory.getLogger(AdminBootstrap.class);
 
@@ -91,6 +92,10 @@ public class AdminBootstrap implements ApplicationRunner {
         String normalized = User.normalizeEmail(email);
         if (!normalized.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
             throw new IllegalStateException("ADMIN_EMAIL não é um e-mail válido.");
+        }
+        if (normalized.length() > MAX_EMAIL_LENGTH) {
+            throw new IllegalStateException(
+                    "ADMIN_EMAIL deve ter no máximo " + MAX_EMAIL_LENGTH + " caracteres depois de normalizado.");
         }
         return normalized;
     }
