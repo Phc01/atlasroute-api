@@ -3,7 +3,6 @@ package com.atlasroute.api.user;
 import com.atlasroute.api.error.ResourceNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,12 +25,11 @@ public class UserService {
     }
 
     /**
-     * Lista paginada, sempre ordenada por id. A ordenação vinda da requisição é ignorada de
-     * propósito: aceitar qualquer campo permitiria ordenar por {@code passwordHash} e daria 500
-     * para nomes de campo inexistentes.
+     * Lista paginada, sempre ordenada por id. A ordenação não vem da requisição de propósito:
+     * aceitar qualquer campo permitiria ordenar por {@code passwordHash} e daria 500 para nomes
+     * de campo inexistentes.
      */
-    public Page<UserResponse> list(Pageable pageable) {
-        Pageable byId = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id"));
-        return userRepository.findAll(byId).map(UserResponse::from);
+    public Page<UserResponse> list(int page, int size) {
+        return userRepository.findAll(PageRequest.of(page, size, Sort.by("id"))).map(UserResponse::from);
     }
 }

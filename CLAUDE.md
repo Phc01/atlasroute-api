@@ -105,13 +105,15 @@ Repositório: https://github.com/Phc01/atlasroute-api
   existe), JWT HS256 com Nimbus: `config/JwtConfig` (beans `JwtEncoder`/`JwtDecoder`) e
   `auth/JwtService`. Config em `atlasroute.security.jwt.*`; segredo em `JWT_SECRET`.
 - Tarefa 5 (issue #8, `feature/security-config`) em andamento: `security/SecurityConfig`
-  (stateless, sem CSRF/form/basic; públicas: `/api/v1/auth/**`, `/api/v1/status`,
-  `/actuator/health`, Swagger; resto autenticado; `@EnableMethodSecurity`; claim `role` →
+  (stateless, sem CSRF/form/basic; públicas: `/api/v1/auth/register` e `/login` (listadas uma a
+  uma), `/api/v1/status`,
+  `/actuator/health`, Swagger, com o header Authorization ignorado nelas; resto autenticado;
+  `@EnableMethodSecurity`; claim `role` →
   `ROLE_*`), `security/ProblemDetailSecurityHandler` (401/403 do filtro em ProblemDetail),
   `GlobalExceptionHandler` trata `AccessDeniedException`/`AuthenticationException` antes do
   catch-all, Swagger com esquema `bearerAuth` ("Authorize"). Rotas protegidas novas:
-  `GET /api/v1/users/me` e `GET /api/v1/users` (ADMIN, paginado, sempre por id; `UserResponse`
-  mudou para o pacote `user`). 56 testes passando. Próximo passo: tarefa 6 (`test/auth-integration`).
+  `GET /api/v1/users/me` e `GET /api/v1/users` (ADMIN, `page`/`size` até 100, sempre por id; `UserResponse`
+  mudou para o pacote `user`). 62 testes passando. Próximo passo: tarefa 6 (`test/auth-integration`).
 - `@WebMvcTest` sempre com `controllers = ...`: sem filtro o slice carrega todos os controllers.
 - Testes de controller usam `@AutoConfigureMockMvc(addFilters = false)`; as regras de acesso
   ficam no `SecurityConfigTest` (filtro real + tokens reais do `JwtService`).
@@ -130,6 +132,7 @@ Repositório: https://github.com/Phc01/atlasroute-api
   (403/401, não 500); CSRF desligado (API stateless); `JwtAuthenticationConverter` lê o claim
   `role` com prefixo `ROLE_`.
 - Depois da etapa 2: login sem limite de tentativas (força bruta); adicionar rate limit por IP/e-mail.
+- Antes de produção: decidir se o Swagger fica público (`springdoc.api-docs.enabled=false` no perfil de prod).
 - Lembrete: o token carrega `role` e vale 1h; um usuário rebaixado continua com o perfil antigo até `exp`.
 - Para 404 de recurso, os services lançam `ResourceNotFoundException("Veículo", id)`.
 

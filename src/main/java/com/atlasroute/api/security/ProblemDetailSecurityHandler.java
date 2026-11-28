@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
@@ -27,6 +28,7 @@ public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, A
 
     public static final String UNAUTHENTICATED =
             "Autenticação necessária: envie um token válido em Authorization: Bearer <token>.";
+    public static final String INVALID_TOKEN = "Token inválido ou expirado. Faça login de novo.";
     public static final String FORBIDDEN = "Você não tem permissão para acessar este recurso.";
 
     private final ObjectMapper objectMapper;
@@ -37,12 +39,21 @@ public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, A
         this.clock = clock;
     }
 
-    /** 401: sem token, token expirado, adulterado ou de outro emissor. */
+    /**
+     * 401. Sem token: {@code WWW-Authenticate: Bearer}. Token expirado, adulterado ou de outro
+     * emissor: {@code Bearer error="invalid_token"} (RFC 6750), para o cliente saber que deve
+     * logar de novo.
+     */
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException authException) throws IOException {
-        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
-        write(request, response, HttpStatus.UNAUTHORIZED, "Não autorizado", UNAUTHENTICATED);
+        if (authException instanceof OAuth2AuthenticationException) {
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"");
+            write(request, response, HttpStatus.UNAUTHORIZED, "Não autorizado", INVALID_TOKEN);
+        } else {
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+            write(request, response, HttpStatus.UNAUTHORIZED, "Não autorizado", UNAUTHENTICATED);
+        }
     }
 
     /** 403: token válido, mas o perfil não dá acesso à rota. */

@@ -22,8 +22,12 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,6 +39,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -126,18 +132,91 @@ class SecurityConfigTest {
     }
 
     @Test
-    void shouldReturn401WhenTokenIsExpired() throws Exception {
-        // Arrange: token emitido 2 horas atrás, com validade de 1 hora
-        var twoHoursAgo = Clock.fixed(Instant.now().minus(Duration.ofHours(2)), ZoneOffset.UTC);
-        var oldService = new JwtService(jwtEncoder, jwtDecoder, jwtProperties, twoHoursAgo);
-        var expired = oldService.issue(user(7L, Role.ADMIN)).value();
+    void shouldReturn401WithInvalidTokenErrorWhenTokenIsExpired() throws Exception {
+        // Arrange
+        var expired = expiredToken();
 
         // Act
         var result = mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + expired));
 
-        // Assert
-        result.andExpect(status().isUnauthorized());
+        // Assert: RFC 6750, o cliente sabe que precisa logar de novo
+        result.andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\""))
+                .andExpect(jsonPath("$.detail").value(ProblemDetailSecurityHandler.INVALID_TOKEN));
         verifyNoInteractions(userService);
+    }
+
+    @Test
+    void shouldIgnoreExpiredOrInvalidTokenOnPublicRoutes() throws Exception {
+        // Arrange: o Swagger manda o token antigo em toda chamada depois do "Authorize"
+        when(loginService.login(any())).thenReturn(LoginResponse.bearer("jwt-novo", 3600));
+        when(registrationService.register(any()))
+                .thenReturn(new UserResponse(9L, "Ana", "ana@atlasroute.com", Role.DRIVER));
+        var loginBody = """
+                {"email": "pedro@atlasroute.com", "password": "senha-forte-123"}
+                """;
+        var registerBody = """
+                {"name": "Ana", "email": "ana@atlasroute.com", "password": "senha-forte-123"}
+                """;
+
+        // Act
+        var login = mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken()).content(loginBody));
+        var register = mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer lixo").content(registerBody));
+        var status = mockMvc.perform(get("/api/v1/status").header(HttpHeaders.AUTHORIZATION, "Bearer lixo"));
+
+        // Assert
+        login.andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").value("jwt-novo"));
+        register.andExpect(status().isCreated());
+        status.andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldReturn403WhenTokenHasNoRoleOrUnknownRole() throws Exception {
+        // Arrange: tokens válidos (assinados por nós), mas sem perfil ou com um perfil que não existe
+        var noRole = "Bearer " + tokenWithClaims(7L, null);
+        var unknownRole = "Bearer " + tokenWithClaims(7L, "SUPERUSER");
+
+        // Act
+        var first = mockMvc.perform(get("/api/v1/users").header(HttpHeaders.AUTHORIZATION, noRole));
+        var second = mockMvc.perform(get("/api/v1/users").header(HttpHeaders.AUTHORIZATION, unknownRole));
+
+        // Assert
+        first.andExpect(status().isForbidden());
+        second.andExpect(status().isForbidden());
+        verifyNoInteractions(userService);
+    }
+
+    @Test
+    void shouldReturn401WithoutTokenAnd404WithTokenOnUnknownRoute() throws Exception {
+        // Arrange: sem token não se revela se a rota existe
+        var route = "/api/v1/rota-que-nao-existe";
+
+        // Act
+        var anonymous = mockMvc.perform(get(route));
+        var authenticated = mockMvc.perform(get(route).header(HttpHeaders.AUTHORIZATION, bearer(7L, Role.DRIVER)));
+
+        // Assert
+        anonymous.andExpect(status().isUnauthorized());
+        authenticated.andExpect(status().isNotFound()).andExpect(jsonPath("$.detail").value("Rota não encontrada."));
+    }
+
+    @Test
+    void shouldIgnoreSortParameterAndRejectPageSizeAboveLimit() throws Exception {
+        // Arrange
+        var admin = bearer(1L, Role.ADMIN);
+        when(userService.list(anyInt(), anyInt())).thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 5), 0));
+
+        // Act
+        var sorted = mockMvc.perform(get("/api/v1/users?page=0&size=5&sort=passwordHash,desc")
+                .header(HttpHeaders.AUTHORIZATION, admin));
+        var tooBig = mockMvc.perform(get("/api/v1/users?size=1000").header(HttpHeaders.AUTHORIZATION, admin));
+
+        // Assert: o "sort" não chega ao service (que sempre ordena por id) e size > 100 é 400
+        sorted.andExpect(status().isOk());
+        verify(userService).list(0, 5);
+        tooBig.andExpect(status().isBadRequest());
     }
 
     @Test
@@ -173,7 +252,7 @@ class SecurityConfigTest {
     @Test
     void shouldListUsersWhenAdmin() throws Exception {
         // Arrange
-        when(userService.list(any())).thenReturn(new PageImpl<>(
+        when(userService.list(anyInt(), anyInt())).thenReturn(new PageImpl<>(
                 List.of(new UserResponse(1L, "Admin", "admin@atlasroute.com", Role.ADMIN)),
                 PageRequest.of(0, 20), 1));
 
@@ -188,6 +267,27 @@ class SecurityConfigTest {
 
     private String bearer(Long id, Role role) {
         return "Bearer " + jwtService.issue(user(id, role)).value();
+    }
+
+    /** Token emitido 2 horas atrás, com validade de 1 hora. */
+    private String expiredToken() {
+        var twoHoursAgo = Clock.fixed(Instant.now().minus(Duration.ofHours(2)), ZoneOffset.UTC);
+        return new JwtService(jwtEncoder, jwtDecoder, jwtProperties, twoHoursAgo).issue(user(7L, Role.ADMIN)).value();
+    }
+
+    /** Token válido e assinado com a nossa chave, com o claim role ausente (null) ou arbitrário. */
+    private String tokenWithClaims(Long id, String role) {
+        var now = Instant.now();
+        var claims = JwtClaimsSet.builder()
+                .issuer(jwtProperties.issuer())
+                .subject(String.valueOf(id))
+                .issuedAt(now)
+                .expiresAt(now.plus(Duration.ofHours(1)));
+        if (role != null) {
+            claims.claim(JwtService.CLAIM_ROLE, role);
+        }
+        var header = JwsHeader.with(MacAlgorithm.HS256).build();
+        return jwtEncoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
     }
 
     private static User user(Long id, Role role) {
