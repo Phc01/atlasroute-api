@@ -25,7 +25,8 @@ docker compose up -d
 Fora do perfil `dev`, a variável `JWT_SECRET` é obrigatória (mínimo 32 bytes) e a API não sobe sem
 ela. Para gerar um segredo: `openssl rand -base64 48`.
 
-- Swagger: http://localhost:8080/swagger-ui.html
+- Swagger (só no perfil `dev`; fora dele fica desligado): http://localhost:8080/swagger-ui.html.
+  Faça login em `POST /api/v1/auth/login` e cole o `accessToken` em "Authorize".
 - Status: http://localhost:8080/api/v1/status
 - Health: http://localhost:8080/actuator/health
 

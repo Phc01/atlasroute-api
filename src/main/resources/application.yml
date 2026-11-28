@@ -19,10 +19,14 @@ spring:
 server:
   port: 8080
 
+# Swagger desligado por padrão: a documentação da API não fica exposta fora do ambiente local.
+# O perfil dev (application-dev.yml) liga os dois.
 springdoc:
   swagger-ui:
+    enabled: false
     path: /swagger-ui.html
   api-docs:
+    enabled: false
     path: /v3/api-docs
 
 atlasroute:

@@ -6,9 +6,13 @@ import jakarta.validation.constraints.Positive;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,11 +32,14 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // controllers = só o de teste: sem isso o slice carrega todos os controllers da aplicação
 // (e exigiria mockar as dependências de cada um).
+// Filtros de segurança desligados: aqui se testa o controller; as regras de acesso ficam no SecurityConfigTest.
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(controllers = GlobalExceptionHandlerTest.ErrorTestController.class)
 @Import(GlobalExceptionHandlerTest.ErrorTestController.class)
 class GlobalExceptionHandlerTest {
@@ -135,6 +142,35 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().string(not(containsString("database password"))));
     }
 
+    @Test
+    void shouldReturn403InsteadOf500WhenAccessIsDeniedInsideController() throws Exception {
+        // Arrange
+        var route = "/test/errors/denied";
+
+        // Act
+        var result = mockMvc.perform(get(route));
+
+        // Assert
+        result.andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("Acesso negado"))
+                .andExpect(jsonPath("$.timestamp").value(NOW));
+    }
+
+    @Test
+    void shouldReturn401InsteadOf500WhenAuthenticationFailsInsideController() throws Exception {
+        // Arrange
+        var route = "/test/errors/unauthenticated";
+
+        // Act
+        var result = mockMvc.perform(get(route));
+
+        // Assert
+        result.andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
+                .andExpect(jsonPath("$.title").value("Não autorizado"))
+                .andExpect(jsonPath("$.timestamp").value(NOW));
+    }
+
     /** Controller só de teste, usado para disparar cada tipo de erro. */
     @RestController
     @RequestMapping("/test/errors")
@@ -151,6 +187,16 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/unexpected")
         void unexpected() {
             throw new IllegalStateException("connection failed: wrong database password");
+        }
+
+        @GetMapping("/denied")
+        void denied() {
+            throw new AccessDeniedException("negado");
+        }
+
+        @GetMapping("/unauthenticated")
+        void unauthenticated() {
+            throw new BadCredentialsException("credenciais inválidas");
         }
 
         @GetMapping("/{id}")
