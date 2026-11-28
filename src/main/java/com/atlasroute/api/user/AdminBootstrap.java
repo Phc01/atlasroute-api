@@ -4,7 +4,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -14,7 +13,6 @@ import java.time.Clock;
 import java.time.Instant;
 
 @Component
-@EnableConfigurationProperties(AdminProperties.class)
 public class AdminBootstrap implements ApplicationRunner {
 
     static final String DEFAULT_NAME = "Administrador";
@@ -51,6 +49,10 @@ public class AdminBootstrap implements ApplicationRunner {
         String email = requireEmail();
         String password = requirePassword();
         if (userRepository.existsByEmail(email)) {
+            if (userRepository.existsByRole(Role.ADMIN)) {
+                log.info("ADMIN inicial já foi criado por outra instância.");
+                return;
+            }
             throw new IllegalStateException("Não há ADMIN e o e-mail de ADMIN_EMAIL (" + email
                     + ") já pertence a um usuário que não é ADMIN. Use outro e-mail ou promova esse usuário no banco.");
         }

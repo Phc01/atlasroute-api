@@ -39,6 +39,9 @@ Sem ADMIN no banco e sem essas variáveis, a API não sobe. Se já existir um AD
 novo não troca a senha). No perfil `dev` o ADMIN padrão é `admin@atlasroute.dev` / `admin-dev-2026`,
 só para uso local.
 
+Depois que o ADMIN existir, `ADMIN_PASSWORD` deixa de ser usada: tire-a do ambiente. Para trocar a
+senha do ADMIN, gere um hash BCrypt da senha nova e atualize `users.password_hash` no banco.
+
 - Swagger (só no perfil `dev`; fora dele fica desligado): http://localhost:8080/swagger-ui.html.
   Faça login em `POST /api/v1/auth/login` e cole o `accessToken` em "Authorize".
 - Status: http://localhost:8080/api/v1/status

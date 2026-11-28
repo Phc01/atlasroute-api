@@ -5,6 +5,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -20,7 +22,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class AdminBootstrapTest {
 
     private static final Instant NOW = Instant.parse("2026-11-28T19:00:00Z");
@@ -32,7 +34,7 @@ class AdminBootstrapTest {
     private PasswordEncoder passwordEncoder;
 
     @Test
-    void shouldCreateAdminWhenNoneExists() {
+    void shouldCreateAdminWhenNoneExists(CapturedOutput output) {
         // Arrange
         var bootstrap = bootstrap(new AdminProperties(" Pedro ", " Admin@AtlasRoute.com ", "senha-admin-123"));
         when(userRepository.existsByRole(Role.ADMIN)).thenReturn(false);
@@ -51,6 +53,7 @@ class AdminBootstrapTest {
         assertThat(admin.getName()).isEqualTo("Pedro");
         assertThat(admin.getPasswordHash()).isEqualTo("hash-bcrypt");
         assertThat(admin.getCreatedAt()).isEqualTo(NOW);
+        assertThat(output).contains("ADMIN inicial criado").doesNotContain("senha-admin-123");
     }
 
     @Test
@@ -98,7 +101,7 @@ class AdminBootstrapTest {
     }
 
     @Test
-    void shouldFailWithoutPromotingWhenEmailBelongsToAnotherUser() {
+    void shouldFailWithoutPromotingWhenEmailBelongsToAnotherUser(CapturedOutput output) {
         // Arrange
         var bootstrap = bootstrap(new AdminProperties(null, "pedro@atlasroute.com", "senha-admin-123"));
         when(userRepository.existsByRole(Role.ADMIN)).thenReturn(false);
@@ -107,8 +110,50 @@ class AdminBootstrapTest {
         // Act + Assert
         assertThatThrownBy(bootstrap::ensureAdminExists)
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("já pertence a um usuário que não é ADMIN");
+                .hasMessageContaining("já pertence a um usuário que não é ADMIN")
+                .message().doesNotContain("senha-admin-123");
         verify(userRepository, never()).saveAndFlush(any());
+        assertThat(output).doesNotContain("senha-admin-123");
+    }
+
+    @Test
+    void shouldAcceptAdminCreatedByAnotherInstanceBetweenTheChecks() {
+        // Arrange: outra instância cria o ADMIN entre a primeira checagem e a do e-mail
+        var bootstrap = bootstrap(new AdminProperties(null, "admin@atlasroute.com", "senha-admin-123"));
+        when(userRepository.existsByRole(Role.ADMIN)).thenReturn(false, true);
+        when(userRepository.existsByEmail("admin@atlasroute.com")).thenReturn(true);
+
+        // Act
+        bootstrap.ensureAdminExists();
+
+        // Assert
+        verify(userRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    @Test
+    void shouldFailWhenEmailIsSetButPasswordIsMissing() {
+        // Arrange
+        var bootstrap = bootstrap(new AdminProperties(null, "admin@atlasroute.com", null));
+        when(userRepository.existsByRole(Role.ADMIN)).thenReturn(false);
+
+        // Act + Assert
+        assertThatThrownBy(bootstrap::ensureAdminExists)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ADMIN_PASSWORD");
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void shouldMaskPasswordInPropertiesToString() {
+        // Arrange
+        var properties = new AdminProperties("Admin", "admin@atlasroute.com", "senha-admin-123");
+
+        // Act
+        var text = properties.toString();
+
+        // Assert
+        assertThat(text).contains("admin@atlasroute.com", "password=***").doesNotContain("senha-admin-123");
     }
 
     @Test

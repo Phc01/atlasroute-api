@@ -133,6 +133,7 @@ Repositório: https://github.com/Phc01/atlasroute-api
   (`atlasroute.admin.*`); sem ADMIN e sem as variáveis a aplicação não sobe; e-mail já usado por um
   não-ADMIN também impede (não promove ninguém). Perfil `dev`: `admin@atlasroute.dev` /
   `admin-dev-2026`; testes: `admin@atlasroute.test`. Testes que contam usuários limpam a tabela antes.
+  89 testes passando.
   Fora isso, todo cadastro pela API é DRIVER; para promover alguém, alterar
   `users.role` no banco.
 - `UserRepository.findByEmail`/`existsByEmail` normalizam o e-mail na consulta (`lower(trim())`),
