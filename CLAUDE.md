@@ -14,7 +14,7 @@ Repositório: https://github.com/Phc01/atlasroute-api
 - Spring Data JPA com `ddl-auto: validate` — o schema é sempre do Flyway, nunca do Hibernate
 - springdoc-openapi 2.8.13 (Swagger em `/swagger-ui.html`)
 - Testes: JUnit 5, Mockito, MockMvc, Testcontainers (`@ServiceConnection`)
-- Próximas etapas: Spring Security + JWT
+- Spring Security (resource server) + JWT HS256 com Nimbus; próxima etapa: cadastros (etapa 3)
 
 ## Ambiente (Windows)
 
@@ -59,7 +59,7 @@ Repositório: https://github.com/Phc01/atlasroute-api
 ## Etapas do projeto
 
 1. ✅ Base: Spring Boot, PostgreSQL no Docker Compose, Flyway, Swagger, testes (já na `main`)
-2. Autenticação: cadastro e login com JWT, perfis ADMIN e MOTORISTA, testes
+2. ✅ Autenticação: cadastro e login com JWT, perfis ADMIN e DRIVER, testes (PRs #3, #5, #10, #11, #12 e a tarefa 6)
 3. Cadastros: veículos, motoristas, clientes e pedidos, com validação e paginação
 4. Romaneio: criar romaneio, adicionar pedidos, validar capacidade do veículo
 5. Otimização de rota: vizinho mais próximo + 2-opt, Haversine, km antes e depois
@@ -115,7 +115,13 @@ Repositório: https://github.com/Phc01/atlasroute-api
   `GlobalExceptionHandler` trata `AccessDeniedException`/`AuthenticationException` antes do
   catch-all, Swagger com esquema `bearerAuth` ("Authorize"). Rotas protegidas novas:
   `GET /api/v1/users/me` e `GET /api/v1/users` (ADMIN, `page`/`size` até 100, sempre por id; `UserResponse`
-  mudou para o pacote `user`). 64 testes passando. Próximo passo: tarefa 6 (`test/auth-integration`).
+  mudou para o pacote `user`).
+- Tarefa 6 (issue #9, `test/auth-integration`): `auth/AuthFlowIntegrationTest`, fluxo completo só por
+  HTTP com PostgreSQL real (cadastrar → logar → `/users/me`; 401 sem token; 403 de DRIVER em rota
+  ADMIN; promoção a ADMIN só vale com login novo; `role` no corpo do cadastro é ignorado; e-mail
+  em outra caixa no login; 409 de e-mail repetido; 404 de usuário removido com token válido).
+  72 testes passando. Com ela a etapa 2 termina;
+  próximo passo: planejar a etapa 3 (cadastros) e criar as issues.
 - `@WebMvcTest` sempre com `controllers = ...`: sem filtro o slice carrega todos os controllers.
 - Testes de controller usam `@AutoConfigureMockMvc(addFilters = false)`; as regras de acesso
   ficam no `SecurityConfigTest` (filtro real + tokens reais do `JwtService`).
