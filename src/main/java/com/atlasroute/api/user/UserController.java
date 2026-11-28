@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     static final int MAX_PAGE_SIZE = 100;
+    static final int MAX_PAGE = Integer.MAX_VALUE / MAX_PAGE_SIZE - 1;
 
     private final UserService userService;
 
@@ -45,8 +46,8 @@ public class UserController {
     @ApiResponse(responseCode = "401", description = "Sem token ou token inválido")
     @ApiResponse(responseCode = "403", description = "Perfil sem permissão")
     public PagedModel<UserResponse> list(
-            @Parameter(description = "Página, começando em 0")
-            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @Parameter(description = "Página, começando em 0 (máximo " + MAX_PAGE + ")")
+            @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page,
             @Parameter(description = "Itens por página (1 a " + MAX_PAGE_SIZE + ")")
             @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) int size) {
         return new PagedModel<>(userService.list(page, size));

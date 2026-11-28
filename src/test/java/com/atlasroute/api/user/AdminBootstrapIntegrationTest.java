@@ -87,6 +87,27 @@ class AdminBootstrapIntegrationTest {
     }
 
     @Test
+    void shouldReturn400InsteadOf500WhenPageOffsetOverflows() throws Exception {
+        // Arrange
+        var body = """
+                {"email": "bootstrap.admin@atlasroute.test", "password": "senha-do-admin-123"}
+                """;
+        var login = mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andReturn().getResponse().getContentAsString();
+        var token = JsonPath.<String>read(login, "$.accessToken");
+
+        // Act
+        var result = mockMvc.perform(get("/api/v1/users?page=2147483647&size=100")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+        var lastValidPage = mockMvc.perform(get("/api/v1/users?page=21474835&size=100")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+
+        // Assert
+        result.andExpect(status().isBadRequest());
+        lastValidPage.andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty());
+    }
+
+    @Test
     void shouldNotCreateAnotherAdminWhenRunningAgain() {
         // Arrange
         var before = adminCount();
