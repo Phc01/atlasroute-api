@@ -3,6 +3,8 @@ package com.atlasroute.api.user;
 import com.atlasroute.api.TestcontainersConfiguration;
 import org.hibernate.Hibernate;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -134,6 +136,33 @@ class UserRepositoryTest {
         assertThatThrownBy(() -> jdbcTemplate.update(sql))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("ck_users_email_normalized");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\ttab@atlasroute.com", "quebra@atlasroute.com\n", " espaco@atlasroute.com",
+            "retorno@atlasroute.com\r", "\u001Fcontrole@atlasroute.com"})
+    void shouldRejectEmailWithWhitespaceOrControlCharacterAtTheEnds(String email) {
+        // Arrange
+        var sql = "INSERT INTO users (name, email, password_hash, role, created_at) "
+                + "VALUES ('Seed', ?, 'hash', 'DRIVER', now())";
+
+        // Act + Assert
+        assertThatThrownBy(() -> jdbcTemplate.update(sql, email))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_users_email_normalized");
+    }
+
+    @Test
+    void shouldAcceptNormalizedEmailInsertedOutsideTheApplication() {
+        // Arrange
+        var sql = "INSERT INTO users (name, email, password_hash, role, created_at) "
+                + "VALUES ('Seed', 'seed.ok+tag@atlas-route.com.br', 'hash', 'DRIVER', now())";
+
+        // Act
+        var inserted = jdbcTemplate.update(sql);
+
+        // Assert
+        assertThat(inserted).isEqualTo(1);
     }
 
     @Test
