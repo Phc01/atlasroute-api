@@ -1,6 +1,7 @@
 package com.atlasroute.api.status;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +26,7 @@ public class StatusController {
 
     @GetMapping
     @Operation(summary = "Retorna o status da API")
+    @SecurityRequirements
     public StatusResponse status() {
         return new StatusResponse(appName, "UP", Instant.now(clock));
     }

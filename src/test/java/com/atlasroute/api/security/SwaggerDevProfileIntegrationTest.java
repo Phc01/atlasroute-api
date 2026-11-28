@@ -40,6 +40,23 @@ class SwaggerDevProfileIntegrationTest {
     }
 
     @Test
+    void shouldDocumentPublicOperationsWithoutSecurityRequirement() throws Exception {
+        // Arrange
+        var docs = "/v3/api-docs";
+
+        // Act
+        var result = mockMvc.perform(get(docs));
+
+        // Assert
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/login'].post.security").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/register'].post.security").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/v1/status'].get.security").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/v1/users/me'].get.security").doesNotExist());
+    }
+
+    @Test
     void shouldServeSwaggerUiInDevProfile() throws Exception {
         // Arrange
         var ui = "/swagger-ui/index.html";
