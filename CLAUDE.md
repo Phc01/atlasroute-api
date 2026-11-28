@@ -134,6 +134,10 @@ Repositório: https://github.com/Phc01/atlasroute-api
   não-ADMIN também impede (não promove ninguém). Perfil `dev`: `admin@atlasroute.dev` /
   `admin-dev-2026`; testes: `admin@atlasroute.test`. Testes que contam usuários limpam a tabela antes.
   89 testes passando.
+- Issue #18 (`fix/graphify-findings`): `toString` mascara segredos em `JwtProperties`, `LoginResponse`
+  e `JwtService.AccessToken`; login, cadastro e status sem cadeado no Swagger (`@SecurityRequirements`);
+  migration V3 recria `ck_users_email_normalized` recusando espaço/controle nas pontas; o `JwtDecoder`
+  exige `sub` inteiro positivo (401 `invalid_token`). 102 testes passando.
   Fora isso, todo cadastro pela API é DRIVER; para promover alguém, alterar
   `users.role` no banco.
 - `UserRepository.findByEmail`/`existsByEmail` normalizam o e-mail na consulta (`lower(trim())`),
