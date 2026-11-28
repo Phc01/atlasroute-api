@@ -45,7 +45,9 @@ Repositório: https://github.com/Phc01/atlasroute-api
   palavras reservadas no PostgreSQL
 - Testes no padrão AAA com comentários `// Arrange`, `// Act`, `// Assert`
 - Não adicionar comentários no código (nem `//`, nem Javadoc) nos commits: explicações vão na
-  mensagem de commit e no PR. Mensagens para o usuário e docs em português
+  mensagem de commit e no PR. Exceções: os marcadores `// Arrange`, `// Act`, `// Assert` dos
+  testes continuam, e os comentários que já existem no repositório ficam como estão.
+- Mensagens para o usuário e docs em português
 
 ## Fluxo de versionamento (o Pedro quer treinar isso — seguir sempre)
 
