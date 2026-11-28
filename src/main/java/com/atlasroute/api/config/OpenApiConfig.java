@@ -11,6 +11,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * Swagger com o botão "Authorize": cole o {@code accessToken} do login (sem "Bearer ")
  * e as chamadas seguintes vão com {@code Authorization: Bearer <token>}.
+ *
+ * <p>Só fica ligado no perfil {@code dev} (ver application-dev.yml).
  */
 @Configuration
 public class OpenApiConfig {

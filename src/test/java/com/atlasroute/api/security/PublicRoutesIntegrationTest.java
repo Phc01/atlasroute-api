@@ -8,13 +8,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Rotas públicas que só existem com a aplicação inteira (Swagger e Actuator). */
+/** Rotas de infraestrutura com a configuração padrão (sem o perfil dev), como em produção. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -24,32 +22,30 @@ class PublicRoutesIntegrationTest {
     private MockMvc mockMvc;
 
     @Test
-    void shouldExposeOpenApiWithBearerSchemeWithoutToken() throws Exception {
+    void shouldNotExposeSwaggerOutsideDevProfile() throws Exception {
         // Arrange
         var docs = "/v3/api-docs";
+        var ui = "/swagger-ui/index.html";
 
         // Act
-        var result = mockMvc.perform(get(docs));
+        var docsResult = mockMvc.perform(get(docs));
+        var uiResult = mockMvc.perform(get(ui));
 
-        // Assert: o botão "Authorize" do Swagger vem deste esquema
-        result.andExpect(status().isOk())
-                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
-                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.bearerFormat").value("JWT"));
+        // Assert: desligado, não só protegido
+        docsResult.andExpect(status().isNotFound());
+        uiResult.andExpect(status().isNotFound());
     }
 
     @Test
-    void shouldExposeSwaggerUiAndHealthWithoutToken() throws Exception {
+    void shouldExposeHealthWithoutToken() throws Exception {
         // Arrange
-        var swaggerUi = "/swagger-ui/index.html";
         var health = "/actuator/health";
 
         // Act
-        var ui = mockMvc.perform(get(swaggerUi));
-        var healthResult = mockMvc.perform(get(health));
+        var result = mockMvc.perform(get(health));
 
         // Assert
-        ui.andExpect(status().isOk()).andExpect(content().string(containsString("Swagger UI")));
-        healthResult.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"));
+        result.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"));
     }
 
     @Test
