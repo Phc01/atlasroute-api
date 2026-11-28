@@ -85,6 +85,25 @@ class JwtServiceTest {
     }
 
     @Test
+    void shouldRejectTokenWithoutNumericSubject() {
+        // Arrange
+        var key = config.jwtSecretKey(PROPERTIES);
+        var encoder = config.jwtEncoder(key);
+        var decoder = config.jwtDecoder(key, PROPERTIES, Clock.fixed(NOW, ZoneOffset.UTC));
+        var header = JwsHeader.with(MacAlgorithm.HS256).build();
+        var withoutSub = JwtClaimsSet.builder().issuer("atlasroute-api")
+                .issuedAt(NOW).expiresAt(NOW.plus(Duration.ofHours(1))).build();
+        var textSub = JwtClaimsSet.builder().issuer("atlasroute-api").subject("abc")
+                .issuedAt(NOW).expiresAt(NOW.plus(Duration.ofHours(1))).build();
+        var first = encoder.encode(JwtEncoderParameters.from(header, withoutSub)).getTokenValue();
+        var second = encoder.encode(JwtEncoderParameters.from(header, textSub)).getTokenValue();
+
+        // Act + Assert
+        assertThatThrownBy(() -> decoder.decode(first)).isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> decoder.decode(second)).isInstanceOf(JwtException.class);
+    }
+
+    @Test
     void shouldRejectTokenFromAnotherIssuer() {
         // Arrange
         var otherIssuer = new JwtProperties(SECRET, Duration.ofHours(1), "outro-sistema");

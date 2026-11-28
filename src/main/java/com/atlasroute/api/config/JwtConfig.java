@@ -9,6 +9,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
@@ -62,7 +64,22 @@ public class JwtConfig {
         JwtTimestampValidator timestamps = new JwtTimestampValidator(CLOCK_SKEW);
         timestamps.setClock(clock);
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                timestamps, new JwtIssuerValidator(properties.issuer())));
+                timestamps, new JwtIssuerValidator(properties.issuer()), numericSubject()));
         return decoder;
+    }
+
+    static JwtClaimValidator<Object> numericSubject() {
+        return new JwtClaimValidator<>(JwtClaimNames.SUB, JwtConfig::isPositiveLong);
+    }
+
+    static boolean isPositiveLong(Object sub) {
+        if (!(sub instanceof String value) || !value.matches("\\d+")) {
+            return false;
+        }
+        try {
+            return Long.parseLong(value) > 0;
+        } catch (NumberFormatException ex) {
+            return false;
+        }
     }
 }

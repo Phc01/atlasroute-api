@@ -189,6 +189,27 @@ class SecurityConfigTest {
     }
 
     @Test
+    void shouldReturn401WhenSignedTokenHasMissingOrNonNumericSubject() throws Exception {
+        // Arrange
+        var tokens = new String[] {
+                tokenWithSubject(null, "DRIVER"),
+                tokenWithSubject("abc", "DRIVER"),
+                tokenWithSubject("-1", "ADMIN"),
+                tokenWithSubject("0", "ADMIN"),
+                tokenWithSubject("9999999999999999999", "ADMIN"),
+                tokenWithSubject(" 7", "ADMIN")
+        };
+
+        // Act + Assert
+        for (var token : tokens) {
+            mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\""));
+        }
+        verifyNoInteractions(userService);
+    }
+
+    @Test
     void shouldReturn401WithoutTokenAnd404WithTokenOnUnknownRoute() throws Exception {
         // Arrange: sem token não se revela se a rota existe
         var route = "/api/v1/rota-que-nao-existe";
@@ -277,12 +298,18 @@ class SecurityConfigTest {
 
     /** Token válido e assinado com a nossa chave, com o claim role ausente (null) ou arbitrário. */
     private String tokenWithClaims(Long id, String role) {
+        return tokenWithSubject(String.valueOf(id), role);
+    }
+
+    private String tokenWithSubject(String subject, String role) {
         var now = Instant.now();
         var claims = JwtClaimsSet.builder()
                 .issuer(jwtProperties.issuer())
-                .subject(String.valueOf(id))
                 .issuedAt(now)
                 .expiresAt(now.plus(Duration.ofHours(1)));
+        if (subject != null) {
+            claims.subject(subject);
+        }
         if (role != null) {
             claims.claim(JwtService.CLAIM_ROLE, role);
         }
