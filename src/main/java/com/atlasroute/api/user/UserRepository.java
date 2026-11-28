@@ -20,4 +20,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("select count(u) > 0 from User u where u.email = lower(trim(:email))")
     boolean existsByEmail(@Param("email") String email);
+
+    boolean existsByRole(Role role);
 }

@@ -5,6 +5,9 @@ atlasroute:
   security:
     jwt:
       secret: ${JWT_SECRET:atlasroute-dev-secret-NAO-USAR-EM-PRODUCAO-2026}
+  admin:
+    email: ${ADMIN_EMAIL:admin@atlasroute.dev}
+    password: ${ADMIN_PASSWORD:admin-dev-2026}
 
 springdoc:
   swagger-ui:

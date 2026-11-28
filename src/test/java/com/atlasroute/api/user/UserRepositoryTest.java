@@ -82,6 +82,21 @@ class UserRepositoryTest {
     }
 
     @Test
+    void shouldTellWhetherAnyUserHasRole() {
+        // Arrange
+        userRepository.deleteAllInBatch();
+        userRepository.saveAndFlush(new User("Pedro", "pedro@atlasroute.com", "hash", Role.DRIVER, NOW));
+
+        // Act
+        var hasDriver = userRepository.existsByRole(Role.DRIVER);
+        var hasAdmin = userRepository.existsByRole(Role.ADMIN);
+
+        // Assert
+        assertThat(hasDriver).isTrue();
+        assertThat(hasAdmin).isFalse();
+    }
+
+    @Test
     void shouldReturnFalseWhenEmailIsNotRegistered() {
         // Arrange
         var email = "ninguem@atlasroute.com";

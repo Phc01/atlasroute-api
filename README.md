@@ -25,6 +25,23 @@ docker compose up -d
 Fora do perfil `dev`, a variável `JWT_SECRET` é obrigatória (mínimo 32 bytes) e a API não sobe sem
 ela. Para gerar um segredo: `openssl rand -base64 48`.
 
+### Usuário ADMIN inicial
+
+Ao subir, se não existir nenhum ADMIN, a API cria um com estas variáveis:
+
+| Variável | Obrigatória | Observação |
+|---|---|---|
+| `ADMIN_EMAIL` | sim (enquanto não houver ADMIN) | e-mail do ADMIN |
+| `ADMIN_PASSWORD` | sim (enquanto não houver ADMIN) | mínimo 8 caracteres, máximo 72 bytes |
+| `ADMIN_NAME` | não | padrão "Administrador" |
+
+Sem ADMIN no banco e sem essas variáveis, a API não sobe. Se já existir um ADMIN, nada muda (subir de
+novo não troca a senha). No perfil `dev` o ADMIN padrão é `admin@atlasroute.dev` / `admin-dev-2026`,
+só para uso local.
+
+Depois que o ADMIN existir, `ADMIN_PASSWORD` deixa de ser usada: tire-a do ambiente. Para trocar a
+senha do ADMIN, gere um hash BCrypt da senha nova e atualize `users.password_hash` no banco.
+
 - Swagger (só no perfil `dev`; fora dele fica desligado): http://localhost:8080/swagger-ui.html.
   Faça login em `POST /api/v1/auth/login` e cole o `accessToken` em "Authorize".
 - Status: http://localhost:8080/api/v1/status

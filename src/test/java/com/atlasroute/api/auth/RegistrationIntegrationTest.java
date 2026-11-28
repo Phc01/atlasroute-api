@@ -6,6 +6,7 @@ import com.atlasroute.api.error.ConflictException;
 import com.atlasroute.api.user.Role;
 import com.atlasroute.api.user.UserRepository;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -46,6 +47,7 @@ class RegistrationIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
+    @BeforeEach
     @AfterEach
     void cleanUp() {
         userRepository.deleteAll();
