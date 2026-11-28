@@ -46,6 +46,11 @@ public class JwtService {
         public long expiresInSeconds() {
             return Duration.between(issuedAt, expiresAt).toSeconds();
         }
+
+        @Override
+        public String toString() {
+            return "AccessToken[value=***, issuedAt=" + issuedAt + ", expiresAt=" + expiresAt + "]";
+        }
     }
 
     public AccessToken issue(User user) {

@@ -21,4 +21,9 @@ public record JwtProperties(
         @NotNull Duration expiration,
         @NotBlank String issuer
 ) {
+
+    @Override
+    public String toString() {
+        return "JwtProperties[secret=***, expiration=" + expiration + ", issuer=" + issuer + "]";
+    }
 }
