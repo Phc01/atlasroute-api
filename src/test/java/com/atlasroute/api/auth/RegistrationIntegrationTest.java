@@ -54,6 +54,67 @@ class RegistrationIntegrationTest {
     }
 
     @Test
+    void shouldReturn400WhenEmailExceeds255CharactersOnlyAfterLowercase() throws Exception {
+        // Arrange
+        var local = "İ".repeat(64);
+        var domain = "a".repeat(60) + "." + "b".repeat(60) + "." + "c".repeat(60) + ".com";
+        var email = local + "@" + domain;
+        var body = """
+                {"name": "Pedro", "email": "%s", "password": "senha-forte-123"}
+                """.formatted(email);
+
+        // Act
+        var result = mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+
+        // Assert
+        assertThat(email.length()).isLessThanOrEqualTo(255);
+        assertThat(email.toLowerCase(java.util.Locale.ROOT).length()).isGreaterThan(255);
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("email"));
+        assertThat(userRepository.count()).isZero();
+    }
+
+    @Test
+    void shouldStripUnicodeSpacesAroundEmailBeforeSaving() throws Exception {
+        // Arrange
+        var body = """
+                {"name": "Ana", "email": "\\u3000Ana@AtlasRoute.com\\u2003", "password": "senha-forte-123"}
+                """;
+
+        // Act
+        var result = mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+
+        // Assert
+        result.andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value("ana@atlasroute.com"));
+        assertThat(userRepository.findByEmail("ana@atlasroute.com")).isPresent();
+    }
+
+    @Test
+    void shouldRegisterEmailWithDottedCapitalIThatStillFitsAfterLowercase() throws Exception {
+        // Arrange
+        var email = "İana@atlasroute.com";
+        var body = """
+                {"name": "Ana", "email": "%s", "password": "senha-forte-123"}
+                """.formatted(email);
+
+        // Act
+        var result = mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+
+        // Assert
+        var expected = email.toLowerCase(java.util.Locale.ROOT);
+        result.andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value(expected));
+        assertThat(userRepository.findByEmail(expected)).isPresent();
+    }
+
+    @Test
     void shouldRegisterAndStoreBcryptHashInDatabase() throws Exception {
         // Arrange
         var body = """
