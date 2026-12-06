@@ -158,6 +158,51 @@ class DriverIntegrationTest {
     }
 
     @Test
+    void shouldAcceptOnlyOneOfConcurrentCreatesWithSameLicenseForDifferentUsers() throws Exception {
+        // Arrange
+        int threads = 4;
+        var start = new CountDownLatch(1);
+        var executor = Executors.newFixedThreadPool(threads);
+        List<Future<Integer>> results = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            var userId = user("concorrente" + i, Role.DRIVER).getId();
+            Callable<Integer> task = () -> {
+                start.await();
+                return postDriver(userId, "Concorrente", "12345678901").andReturn().getResponse().getStatus();
+            };
+            results.add(executor.submit(task));
+        }
+
+        // Act
+        start.countDown();
+        List<Integer> statuses = new ArrayList<>();
+        for (Future<Integer> future : results) {
+            statuses.add(future.get());
+        }
+        executor.shutdown();
+
+        // Assert
+        assertThat(statuses).containsOnly(201, 409);
+        assertThat(statuses).filteredOn(code -> code == 201).hasSize(1);
+        assertThat(driverRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldStillReturnOwnProfileWhenDriverIsInactive() throws Exception {
+        // Arrange
+        var ana = user("ana", Role.DRIVER);
+        var anaId = id(postDriver(ana.getId(), "Ana", "12345678901"));
+        mockMvc.perform(delete(DRIVERS + "/" + anaId).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isNoContent());
+
+        // Act
+        var me = mockMvc.perform(get(DRIVERS + "/me").header(HttpHeaders.AUTHORIZATION, bearer(ana)));
+
+        // Assert: inativar não bloqueia o usuário; o próprio motorista vê que está inativo
+        me.andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+    }
+
+    @Test
     void shouldUpdateLicenseAndRejectLicenseOfAnotherDriver() throws Exception {
         // Arrange
         var anaId = id(postDriver(user("ana", Role.DRIVER).getId(), "Ana", "12345678901"));

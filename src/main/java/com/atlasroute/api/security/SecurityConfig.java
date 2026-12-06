@@ -78,6 +78,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(publicRoutes).permitAll()
                         .requestMatchers(HttpMethod.GET, AUTHENTICATED_READ_ROUTES).authenticated()
+                        .requestMatchers(HttpMethod.HEAD, AUTHENTICATED_READ_ROUTES).authenticated()
                         .requestMatchers(ADMIN_ROUTES).hasRole("ADMIN")
                         .requestMatchers(adminWrites()).hasRole("ADMIN")
                         .anyRequest().authenticated())

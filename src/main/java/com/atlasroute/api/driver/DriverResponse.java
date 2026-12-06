@@ -18,4 +18,11 @@ public record DriverResponse(
                 driver.getName(), driver.getLicenseNumber(), driver.isActive(), driver.getCreatedAt(),
                 driver.getUpdatedAt());
     }
+
+    @Override
+    public String toString() {
+        return "DriverResponse[id=" + id + ", userId=" + userId + ", email=" + email + ", name=" + name
+                + ", licenseNumber=***, active=" + active + ", createdAt=" + createdAt
+                + ", updatedAt=" + updatedAt + "]";
+    }
 }

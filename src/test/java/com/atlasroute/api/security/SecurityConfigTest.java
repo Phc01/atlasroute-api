@@ -52,6 +52,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -400,6 +401,18 @@ class SecurityConfigTest {
 
         // Assert
         result.andExpect(status().isOk()).andExpect(jsonPath("$.userId").value(7));
+    }
+
+    @Test
+    void shouldAllowHeadOnOwnDriverProfile() throws Exception {
+        // Arrange
+        when(driverService.findByUserId(7L)).thenReturn(driver());
+
+        // Act
+        var result = mockMvc.perform(head("/api/v1/drivers/me").header(HttpHeaders.AUTHORIZATION, bearer(7L, Role.DRIVER)));
+
+        // Assert
+        result.andExpect(status().isOk());
     }
 
     @Test

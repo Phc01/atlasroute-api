@@ -19,4 +19,9 @@ public record DriverUpdateRequest(
         name = name == null ? null : name.strip();
         licenseNumber = licenseNumber == null ? null : licenseNumber.strip();
     }
+
+    @Override
+    public String toString() {
+        return "DriverUpdateRequest[name=" + name + ", licenseNumber=***]";
+    }
 }

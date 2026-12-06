@@ -24,4 +24,9 @@ public record DriverRequest(
         name = name == null ? null : name.strip();
         licenseNumber = licenseNumber == null ? null : licenseNumber.strip();
     }
+
+    @Override
+    public String toString() {
+        return "DriverRequest[userId=" + userId + ", name=" + name + ", licenseNumber=***]";
+    }
 }

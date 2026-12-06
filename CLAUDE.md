@@ -157,6 +157,14 @@ Repositório: https://github.com/Phc01/atlasroute-api
   ter cadastro (ADMIN → 409); o vínculo com o usuário não muda no `PUT`. `error/ConstraintViolations`
   lê o nome da constraint violada (usado em cadastro de usuário, veículo e motorista).
   Testes de integração que criam motoristas apagam a tabela `drivers` antes de apagar usuários (FK).
+  A CNH sai mascarada (`***`) no `toString` dos DTOs de motorista.
+  Decisões que a etapa 4 precisa respeitar: o perfil DRIVER só é conferido no cadastro (se o
+  usuário virar ADMIN depois, o motorista continua ligado a ele), e inativar um motorista não
+  bloqueia o login nem o `/me` (devolve `active=false`). Ao escalar motorista num romaneio,
+  exigir motorista ativo e usuário ainda DRIVER.
+- Ideias anotadas na revisão do PR #26: um `PageParams` compartilhado para os parâmetros
+  `page`/`size`/`active` (hoje copiados em usuários, veículos e motoristas) e recusar caractere de
+  controle no meio de nomes.
 - Pendência (antes da etapa 4): controle de concorrência na edição (`@Version` + `If-Match`/409);
   hoje dois ADMIN editando o mesmo veículo, vale o último.
 - `UserRepository.findByEmail`/`existsByEmail` normalizam o e-mail na consulta (`lower(trim())`),
