@@ -1,0 +1,27 @@
+package com.atlasroute.api.driver;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+public record DriverRequest(
+        @NotNull(message = "é obrigatório")
+        @Positive(message = "deve ser maior que 0")
+        Long userId,
+
+        @NotBlank(message = "é obrigatório")
+        @Size(max = 120, message = "deve ter no máximo 120 caracteres")
+        String name,
+
+        @NotNull(message = "é obrigatória")
+        @Pattern(regexp = Driver.LICENSE_NUMBER_PATTERN, message = "deve ter 11 dígitos, só números")
+        String licenseNumber
+) {
+
+    public DriverRequest {
+        name = name == null ? null : name.strip();
+        licenseNumber = licenseNumber == null ? null : licenseNumber.strip();
+    }
+}

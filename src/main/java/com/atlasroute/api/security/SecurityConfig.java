@@ -55,6 +55,14 @@ public class SecurityConfig {
             "/api/v1/vehicles", "/api/v1/vehicles/**"
     };
 
+    static final String[] AUTHENTICATED_READ_ROUTES = {
+            "/api/v1/drivers/me"
+    };
+
+    static final String[] ADMIN_ROUTES = {
+            "/api/v1/drivers", "/api/v1/drivers/**"
+    };
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    ProblemDetailSecurityHandler problemHandler) throws Exception {
@@ -69,6 +77,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(publicRoutes).permitAll()
+                        .requestMatchers(HttpMethod.GET, AUTHENTICATED_READ_ROUTES).authenticated()
+                        .requestMatchers(ADMIN_ROUTES).hasRole("ADMIN")
                         .requestMatchers(adminWrites()).hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth

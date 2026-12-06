@@ -8,6 +8,9 @@ import com.atlasroute.api.auth.LoginService;
 import com.atlasroute.api.auth.RegistrationService;
 import com.atlasroute.api.config.ClockConfig;
 import com.atlasroute.api.config.JwtConfig;
+import com.atlasroute.api.driver.DriverController;
+import com.atlasroute.api.driver.DriverResponse;
+import com.atlasroute.api.driver.DriverService;
 import com.atlasroute.api.status.StatusController;
 import com.atlasroute.api.user.Role;
 import com.atlasroute.api.user.User;
@@ -60,7 +63,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Regras de acesso com o filtro de segurança real e tokens de verdade (assinados pelo
  * {@link JwtService}). Os services são mocks: aqui só importa quem passa e quem é barrado.
  */
-@WebMvcTest(controllers = {UserController.class, StatusController.class, AuthController.class, VehicleController.class})
+@WebMvcTest(controllers = {UserController.class, StatusController.class, AuthController.class, VehicleController.class,
+        DriverController.class})
 @Import({SecurityConfig.class, ProblemDetailSecurityHandler.class, JwtConfig.class, ClockConfig.class, JwtService.class})
 class SecurityConfigTest {
 
@@ -90,6 +94,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private VehicleService vehicleService;
+
+    @MockitoBean
+    private DriverService driverService;
 
     @Test
     void shouldAllowPublicRoutesWithoutToken() throws Exception {
@@ -381,6 +388,79 @@ class SecurityConfigTest {
         // Assert
         result.andExpect(status().isUnauthorized());
         verifyNoInteractions(vehicleService);
+    }
+
+    @Test
+    void shouldLetDriverReadOwnDriverProfile() throws Exception {
+        // Arrange
+        when(driverService.findByUserId(7L)).thenReturn(driver());
+
+        // Act
+        var result = mockMvc.perform(get("/api/v1/drivers/me").header(HttpHeaders.AUTHORIZATION, bearer(7L, Role.DRIVER)));
+
+        // Assert
+        result.andExpect(status().isOk()).andExpect(jsonPath("$.userId").value(7));
+    }
+
+    @Test
+    void shouldReturn403WhenDriverAccessesOtherDriverRoutes() throws Exception {
+        // Arrange
+        var driver = bearer(7L, Role.DRIVER);
+        var invalidBody = "{\"userId\": 0}";
+
+        // Act
+        var list = mockMvc.perform(get("/api/v1/drivers").header(HttpHeaders.AUTHORIZATION, driver));
+        var invalidPage = mockMvc.perform(get("/api/v1/drivers?size=1000").header(HttpHeaders.AUTHORIZATION, driver));
+        var byId = mockMvc.perform(get("/api/v1/drivers/1").header(HttpHeaders.AUTHORIZATION, driver));
+        var create = mockMvc.perform(post("/api/v1/drivers").header(HttpHeaders.AUTHORIZATION, driver)
+                .contentType(MediaType.APPLICATION_JSON).content(invalidBody));
+        var update = mockMvc.perform(put("/api/v1/drivers/1").header(HttpHeaders.AUTHORIZATION, driver));
+        var deactivate = mockMvc.perform(delete("/api/v1/drivers/abc").header(HttpHeaders.AUTHORIZATION, driver));
+        var activate = mockMvc.perform(post("/api/v1/drivers/1/activate").header(HttpHeaders.AUTHORIZATION, driver));
+        var updateMe = mockMvc.perform(put("/api/v1/drivers/me").header(HttpHeaders.AUTHORIZATION, driver));
+
+        // Assert
+        list.andExpect(status().isForbidden()).andExpect(jsonPath("$.title").value("Acesso negado"));
+        invalidPage.andExpect(status().isForbidden());
+        byId.andExpect(status().isForbidden());
+        create.andExpect(status().isForbidden());
+        update.andExpect(status().isForbidden());
+        deactivate.andExpect(status().isForbidden());
+        activate.andExpect(status().isForbidden());
+        updateMe.andExpect(status().isForbidden());
+        verifyNoInteractions(driverService);
+    }
+
+    @Test
+    void shouldLetAdminListDrivers() throws Exception {
+        // Arrange
+        when(driverService.list(0, 20, null)).thenReturn(new PageImpl<>(List.of(driver()), PageRequest.of(0, 20), 1));
+
+        // Act
+        var result = mockMvc.perform(get("/api/v1/drivers").header(HttpHeaders.AUTHORIZATION, bearer(1L, Role.ADMIN)));
+
+        // Assert
+        result.andExpect(status().isOk()).andExpect(jsonPath("$.content[0].licenseNumber").value("12345678901"));
+    }
+
+    @Test
+    void shouldReturn401OnDriverRoutesWithoutToken() throws Exception {
+        // Arrange
+        var me = "/api/v1/drivers/me";
+
+        // Act
+        var ownProfile = mockMvc.perform(get(me));
+        var list = mockMvc.perform(get("/api/v1/drivers"));
+
+        // Assert
+        ownProfile.andExpect(status().isUnauthorized());
+        list.andExpect(status().isUnauthorized());
+        verifyNoInteractions(driverService);
+    }
+
+    private static DriverResponse driver() {
+        var now = Instant.parse("2026-12-06T12:00:00Z");
+        return new DriverResponse(3L, 7L, "pedro@atlasroute.com", "Pedro", "12345678901", true, now, now);
     }
 
     private static VehicleResponse vehicle() {

@@ -2,10 +2,10 @@ package com.atlasroute.api.auth;
 
 import com.atlasroute.api.user.UserResponse;
 import com.atlasroute.api.error.ConflictException;
+import com.atlasroute.api.error.ConstraintViolations;
 import com.atlasroute.api.user.Role;
 import com.atlasroute.api.user.User;
 import com.atlasroute.api.user.UserRepository;
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -55,20 +55,10 @@ public class RegistrationService {
             return UserResponse.from(userRepository.saveAndFlush(user));
         } catch (DataIntegrityViolationException ex) {
             // Dois cadastros simultâneos passam pelo existsByEmail; o UNIQUE do banco barra o segundo.
-            if (isEmailUniqueViolation(ex)) {
+            if (ConstraintViolations.isViolationOf(ex, EMAIL_UNIQUE_CONSTRAINT)) {
                 throw new ConflictException(EMAIL_ALREADY_REGISTERED, ex);
             }
             throw ex;
         }
-    }
-
-    /** Usa o nome da constraint que o Hibernate extrai do erro, sem depender do texto da mensagem. */
-    private static boolean isEmailUniqueViolation(DataIntegrityViolationException ex) {
-        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-            if (cause instanceof ConstraintViolationException violation) {
-                return EMAIL_UNIQUE_CONSTRAINT.equalsIgnoreCase(violation.getConstraintName());
-            }
-        }
-        return false;
     }
 }

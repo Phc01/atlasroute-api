@@ -1,8 +1,8 @@
 package com.atlasroute.api.vehicle;
 
 import com.atlasroute.api.error.ConflictException;
+import com.atlasroute.api.error.ConstraintViolations;
 import com.atlasroute.api.error.ResourceNotFoundException;
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -82,19 +82,10 @@ public class VehicleService {
         try {
             return vehicleRepository.saveAndFlush(vehicle);
         } catch (DataIntegrityViolationException ex) {
-            if (isPlateUniqueViolation(ex)) {
+            if (ConstraintViolations.isViolationOf(ex, PLATE_UNIQUE_CONSTRAINT)) {
                 throw new ConflictException(PLATE_ALREADY_REGISTERED, ex);
             }
             throw ex;
         }
-    }
-
-    private static boolean isPlateUniqueViolation(DataIntegrityViolationException ex) {
-        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-            if (cause instanceof ConstraintViolationException violation) {
-                return PLATE_UNIQUE_CONSTRAINT.equalsIgnoreCase(violation.getConstraintName());
-            }
-        }
-        return false;
     }
 }

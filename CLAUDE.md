@@ -44,9 +44,10 @@ Repositório: https://github.com/Phc01/atlasroute-api
 - Tabelas no plural em snake_case (`users`, `orders`, `packing_list_stops`); `user` e `order` são
   palavras reservadas no PostgreSQL
 - Testes no padrão AAA com comentários `// Arrange`, `// Act`, `// Assert`
-- Não adicionar comentários no código (nem `//`, nem Javadoc) nos commits: explicações vão na
-  mensagem de commit e no PR. Exceções: os marcadores `// Arrange`, `// Act`, `// Assert` dos
-  testes continuam, e os comentários que já existem no repositório ficam como estão.
+- Não adicionar comentários no código de produção (`src/main`: nem `//`, nem Javadoc, nem `--` nas
+  migrations): explicações vão na mensagem de commit e no PR. Nos testes (`src/test`) comentários
+  são liberados, além dos marcadores `// Arrange`, `// Act`, `// Assert`. Os comentários que já
+  existem no repositório ficam como estão.
 - Mensagens para o usuário e docs em português
 
 ## Fluxo de versionamento (o Pedro quer treinar isso — seguir sempre)
@@ -149,6 +150,13 @@ Repositório: https://github.com/Phc01/atlasroute-api
 - Escrita só para ADMIN fica em dois lugares: `@PreAuthorize` no controller e
   `SecurityConfig.ADMIN_WRITE_ROUTES` (POST/PUT/PATCH/DELETE no filtro, então o DRIVER recebe 403
   antes da validação). Todo cadastro novo da etapa 3 entra nessa lista.
+- Etapa 3, tarefa 2 (issue #25, `feature/driver-crud`): `driver/` com migration `V5__create_drivers.sql`
+  (FK única para `users`, CNH com 11 dígitos ASCII e única). `/api/v1/drivers` é todo ADMIN no filtro
+  (`SecurityConfig.ADMIN_ROUTES`, porque a CNH é dado pessoal), menos `GET /me`
+  (`AUTHENTICATED_READ_ROUTES`), que devolve o cadastro do dono do token ou 404. Só usuário DRIVER pode
+  ter cadastro (ADMIN → 409); o vínculo com o usuário não muda no `PUT`. `error/ConstraintViolations`
+  lê o nome da constraint violada (usado em cadastro de usuário, veículo e motorista).
+  Testes de integração que criam motoristas apagam a tabela `drivers` antes de apagar usuários (FK).
 - Pendência (antes da etapa 4): controle de concorrência na edição (`@Version` + `If-Match`/409);
   hoje dois ADMIN editando o mesmo veículo, vale o último.
 - `UserRepository.findByEmail`/`existsByEmail` normalizam o e-mail na consulta (`lower(trim())`),
