@@ -82,10 +82,6 @@ public class SecurityConfig {
                 .build();
     }
 
-    /**
-     * Nas rotas públicas o header Authorization é ignorado. Sem isso, um token vencido mandado
-     * junto (o Swagger manda em toda chamada depois do "Authorize") daria 401 até no login.
-     */
     static RequestMatcher adminWrites() {
         PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
         return new OrRequestMatcher(Arrays.stream(ADMIN_WRITE_ROUTES)
@@ -94,6 +90,10 @@ public class SecurityConfig {
                 .toList());
     }
 
+    /**
+     * Nas rotas públicas o header Authorization é ignorado. Sem isso, um token vencido mandado
+     * junto (o Swagger manda em toda chamada depois do "Authorize") daria 401 até no login.
+     */
     static BearerTokenResolver ignoringPublicRoutes(RequestMatcher publicRoutes) {
         DefaultBearerTokenResolver defaultResolver = new DefaultBearerTokenResolver();
         return request -> publicRoutes.matches(request) ? null : defaultResolver.resolve(request);
