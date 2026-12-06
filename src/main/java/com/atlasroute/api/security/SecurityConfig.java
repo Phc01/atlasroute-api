@@ -3,6 +3,7 @@ package com.atlasroute.api.security;
 import com.atlasroute.api.auth.JwtService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -17,6 +18,7 @@ import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.util.Arrays;
+import java.util.stream.Stream;
 
 /**
  * Regras de acesso da API.
@@ -49,6 +51,10 @@ public class SecurityConfig {
             "/error"
     };
 
+    static final String[] ADMIN_WRITE_ROUTES = {
+            "/api/v1/vehicles", "/api/v1/vehicles/**"
+    };
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    ProblemDetailSecurityHandler problemHandler) throws Exception {
@@ -63,6 +69,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(publicRoutes).permitAll()
+                        .requestMatchers(adminWrites()).hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .bearerTokenResolver(ignoringPublicRoutes(publicRoutes))
@@ -73,6 +80,14 @@ public class SecurityConfig {
                         .authenticationEntryPoint(problemHandler)
                         .accessDeniedHandler(problemHandler))
                 .build();
+    }
+
+    static RequestMatcher adminWrites() {
+        PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
+        return new OrRequestMatcher(Arrays.stream(ADMIN_WRITE_ROUTES)
+                .flatMap(pattern -> Stream.of(HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE)
+                        .map(method -> (RequestMatcher) paths.matcher(method, pattern)))
+                .toList());
     }
 
     /**

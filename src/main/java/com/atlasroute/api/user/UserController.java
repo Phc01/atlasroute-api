@@ -1,5 +1,6 @@
 package com.atlasroute.api.user;
 
+import com.atlasroute.api.web.PageLimits;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -19,9 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/users")
 @Tag(name = "Usuários", description = "Dados do usuário logado e listagem (ADMIN)")
 public class UserController {
-
-    static final int MAX_PAGE_SIZE = 100;
-    static final int MAX_PAGE = Integer.MAX_VALUE / MAX_PAGE_SIZE - 1;
 
     private final UserService userService;
 
@@ -46,12 +44,12 @@ public class UserController {
     @ApiResponse(responseCode = "401", description = "Sem token ou token inválido")
     @ApiResponse(responseCode = "403", description = "Perfil sem permissão")
     public PagedModel<UserResponse> list(
-            @Parameter(description = "Página, começando em 0 (máximo " + MAX_PAGE + ")")
+            @Parameter(description = "Página, começando em 0 (máximo " + PageLimits.MAX_PAGE + ")")
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "deve ser maior ou igual a 0")
-            @Max(value = MAX_PAGE, message = "deve ser no máximo " + MAX_PAGE) int page,
-            @Parameter(description = "Itens por página (1 a " + MAX_PAGE_SIZE + ")")
+            @Max(value = PageLimits.MAX_PAGE, message = "deve ser no máximo " + PageLimits.MAX_PAGE) int page,
+            @Parameter(description = "Itens por página (1 a " + PageLimits.MAX_SIZE + ")")
             @RequestParam(defaultValue = "20") @Min(value = 1, message = "deve ser no mínimo 1")
-            @Max(value = MAX_PAGE_SIZE, message = "deve ser no máximo " + MAX_PAGE_SIZE) int size) {
+            @Max(value = PageLimits.MAX_SIZE, message = "deve ser no máximo " + PageLimits.MAX_SIZE) int size) {
         return new PagedModel<>(userService.list(page, size));
     }
 }

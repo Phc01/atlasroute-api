@@ -14,6 +14,9 @@ import com.atlasroute.api.user.User;
 import com.atlasroute.api.user.UserController;
 import com.atlasroute.api.user.UserResponse;
 import com.atlasroute.api.user.UserService;
+import com.atlasroute.api.vehicle.VehicleController;
+import com.atlasroute.api.vehicle.VehicleResponse;
+import com.atlasroute.api.vehicle.VehicleService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -32,6 +35,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -43,8 +47,10 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -54,7 +60,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Regras de acesso com o filtro de segurança real e tokens de verdade (assinados pelo
  * {@link JwtService}). Os services são mocks: aqui só importa quem passa e quem é barrado.
  */
-@WebMvcTest(controllers = {UserController.class, StatusController.class, AuthController.class})
+@WebMvcTest(controllers = {UserController.class, StatusController.class, AuthController.class, VehicleController.class})
 @Import({SecurityConfig.class, ProblemDetailSecurityHandler.class, JwtConfig.class, ClockConfig.class, JwtService.class})
 class SecurityConfigTest {
 
@@ -81,6 +87,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private LoginService loginService;
+
+    @MockitoBean
+    private VehicleService vehicleService;
 
     @Test
     void shouldAllowPublicRoutesWithoutToken() throws Exception {
@@ -284,6 +293,99 @@ class SecurityConfigTest {
         result.andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].email").value("admin@atlasroute.com"))
                 .andExpect(jsonPath("$.page.totalElements").value(1));
+    }
+
+    @Test
+    void shouldLetDriverReadVehicles() throws Exception {
+        // Arrange
+        var driver = bearer(7L, Role.DRIVER);
+        when(vehicleService.list(0, 20, null)).thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+        when(vehicleService.findById(1L)).thenReturn(vehicle());
+
+        // Act
+        var list = mockMvc.perform(get("/api/v1/vehicles").header(HttpHeaders.AUTHORIZATION, driver));
+        var one = mockMvc.perform(get("/api/v1/vehicles/1").header(HttpHeaders.AUTHORIZATION, driver));
+
+        // Assert
+        list.andExpect(status().isOk());
+        one.andExpect(status().isOk()).andExpect(jsonPath("$.plate").value("ABC1234"));
+    }
+
+    @Test
+    void shouldReturn403WhenDriverWritesVehicles() throws Exception {
+        // Arrange
+        var driver = bearer(7L, Role.DRIVER);
+        var body = """
+                {"plate": "ABC1234", "weightCapacityKg": 1000, "volumeCapacityM3": 10}
+                """;
+
+        // Act
+        var create = mockMvc.perform(post("/api/v1/vehicles").header(HttpHeaders.AUTHORIZATION, driver)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+        var update = mockMvc.perform(put("/api/v1/vehicles/1").header(HttpHeaders.AUTHORIZATION, driver)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+        var deactivate = mockMvc.perform(delete("/api/v1/vehicles/1").header(HttpHeaders.AUTHORIZATION, driver));
+        var activate = mockMvc.perform(post("/api/v1/vehicles/1/activate").header(HttpHeaders.AUTHORIZATION, driver));
+
+        // Assert
+        create.andExpect(status().isForbidden()).andExpect(jsonPath("$.title").value("Acesso negado"));
+        update.andExpect(status().isForbidden());
+        deactivate.andExpect(status().isForbidden());
+        activate.andExpect(status().isForbidden());
+        verifyNoInteractions(vehicleService);
+    }
+
+    @Test
+    void shouldReturn403BeforeValidationWhenDriverWritesVehicles() throws Exception {
+        // Arrange
+        var driver = bearer(7L, Role.DRIVER);
+        var invalidBody = "{\"plate\": \"x\"}";
+
+        // Act
+        var create = mockMvc.perform(post("/api/v1/vehicles").header(HttpHeaders.AUTHORIZATION, driver)
+                .contentType(MediaType.APPLICATION_JSON).content(invalidBody));
+        var withoutBody = mockMvc.perform(put("/api/v1/vehicles/1").header(HttpHeaders.AUTHORIZATION, driver));
+        var invalidId = mockMvc.perform(delete("/api/v1/vehicles/abc").header(HttpHeaders.AUTHORIZATION, driver));
+
+        // Assert
+        create.andExpect(status().isForbidden()).andExpect(jsonPath("$.title").value("Acesso negado"));
+        withoutBody.andExpect(status().isForbidden());
+        invalidId.andExpect(status().isForbidden());
+        verifyNoInteractions(vehicleService);
+    }
+
+    @Test
+    void shouldLetAdminCreateVehicle() throws Exception {
+        // Arrange
+        when(vehicleService.create(any())).thenReturn(vehicle());
+        var body = """
+                {"plate": "ABC1234", "weightCapacityKg": 1000, "volumeCapacityM3": 10}
+                """;
+
+        // Act
+        var result = mockMvc.perform(post("/api/v1/vehicles").header(HttpHeaders.AUTHORIZATION, bearer(1L, Role.ADMIN))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+
+        // Assert
+        result.andExpect(status().isCreated());
+    }
+
+    @Test
+    void shouldReturn401OnVehiclesWithoutToken() throws Exception {
+        // Arrange
+        var route = "/api/v1/vehicles";
+
+        // Act
+        var result = mockMvc.perform(get(route));
+
+        // Assert
+        result.andExpect(status().isUnauthorized());
+        verifyNoInteractions(vehicleService);
+    }
+
+    private static VehicleResponse vehicle() {
+        var now = Instant.parse("2026-12-06T12:00:00Z");
+        return new VehicleResponse(1L, "ABC1234", new BigDecimal("1000.00"), new BigDecimal("10.000"), true, now, now);
     }
 
     private String bearer(Long id, Role role) {

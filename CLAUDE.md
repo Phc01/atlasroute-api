@@ -139,6 +139,18 @@ Repositório: https://github.com/Phc01/atlasroute-api
   e `JwtService.AccessToken`; login, cadastro e status sem cadeado no Swagger (`@SecurityRequirements`);
   migration V3 recria `ck_users_email_normalized` recusando espaço/controle nas pontas; o `JwtDecoder`
   exige `sub` inteiro positivo (401 `invalid_token`). 102 testes passando.
+- Etapa 3, tarefa 1 (issue #23, `feature/vehicle-crud`): `vehicle/` com migration `V4__create_vehicles.sql`,
+  CRUD em `/api/v1/vehicles` (leitura para qualquer perfil, escrita só ADMIN), placa normalizada
+  (sem hífen, maiúsculas, formato antigo ou Mercosul, única mesmo inativa), `DELETE` inativa e
+  `POST /{id}/activate` reativa, filtro `active` na listagem. Limites de paginação em `web/PageLimits`.
+  Parâmetro com tipo errado (id `abc`, `active=talvez`) dá 400 em português com `errors`.
+  Para liberar a placa de um veículo inativo, trocar a placa dele por `PUT`.
+  Placa só é normalizada se já tiver formato ASCII (`ABC-1234`); `ı`, `ß` e hífen fora do lugar dão 400.
+- Escrita só para ADMIN fica em dois lugares: `@PreAuthorize` no controller e
+  `SecurityConfig.ADMIN_WRITE_ROUTES` (POST/PUT/PATCH/DELETE no filtro, então o DRIVER recebe 403
+  antes da validação). Todo cadastro novo da etapa 3 entra nessa lista.
+- Pendência (antes da etapa 4): controle de concorrência na edição (`@Version` + `If-Match`/409);
+  hoje dois ADMIN editando o mesmo veículo, vale o último.
 - `UserRepository.findByEmail`/`existsByEmail` normalizam o e-mail na consulta (`lower(trim())`),
   então o service passa o e-mail como foi digitado; o banco rejeita e-mail não normalizado
   (`ck_users_email_normalized`).
