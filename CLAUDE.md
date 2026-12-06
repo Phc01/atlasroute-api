@@ -139,6 +139,11 @@ Repositório: https://github.com/Phc01/atlasroute-api
   e `JwtService.AccessToken`; login, cadastro e status sem cadeado no Swagger (`@SecurityRequirements`);
   migration V3 recria `ck_users_email_normalized` recusando espaço/controle nas pontas; o `JwtDecoder`
   exige `sub` inteiro positivo (401 `invalid_token`). 102 testes passando.
+- Etapa 3, tarefa 1 (issue #23, `feature/vehicle-crud`): `vehicle/` com migration `V4__create_vehicles.sql`,
+  CRUD em `/api/v1/vehicles` (leitura para qualquer perfil, escrita só ADMIN), placa normalizada
+  (sem hífen, maiúsculas, formato antigo ou Mercosul, única mesmo inativa), `DELETE` inativa e
+  `POST /{id}/activate` reativa, filtro `active` na listagem. Limites de paginação em `web/PageLimits`.
+  Parâmetro com tipo errado (id `abc`, `active=talvez`) dá 400 em português com `errors`.
 - `UserRepository.findByEmail`/`existsByEmail` normalizam o e-mail na consulta (`lower(trim())`),
   então o service passa o e-mail como foi digitado; o banco rejeita e-mail não normalizado
   (`ck_users_email_normalized`).
