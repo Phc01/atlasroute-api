@@ -11,12 +11,15 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 @Entity
 @Table(name = "vehicles")
 public class Vehicle {
 
     public static final String PLATE_PATTERN = "^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$";
+
+    private static final Pattern TYPED_PLATE = Pattern.compile("^[A-Za-z]{3}-?[0-9][A-Za-z0-9][0-9]{2}$");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -54,7 +57,11 @@ public class Vehicle {
     }
 
     public static String normalizePlate(String plate) {
-        return Objects.requireNonNull(plate, "plate").strip().replace("-", "").toUpperCase(Locale.ROOT);
+        String stripped = Objects.requireNonNull(plate, "plate").strip();
+        if (!TYPED_PLATE.matcher(stripped).matches()) {
+            return stripped;
+        }
+        return stripped.replace("-", "").toUpperCase(Locale.ROOT);
     }
 
     public void update(String plate, BigDecimal weightCapacityKg, BigDecimal volumeCapacityM3, Instant now) {

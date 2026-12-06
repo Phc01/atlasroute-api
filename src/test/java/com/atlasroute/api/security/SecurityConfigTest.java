@@ -336,6 +336,25 @@ class SecurityConfigTest {
     }
 
     @Test
+    void shouldReturn403BeforeValidationWhenDriverWritesVehicles() throws Exception {
+        // Arrange
+        var driver = bearer(7L, Role.DRIVER);
+        var invalidBody = "{\"plate\": \"x\"}";
+
+        // Act
+        var create = mockMvc.perform(post("/api/v1/vehicles").header(HttpHeaders.AUTHORIZATION, driver)
+                .contentType(MediaType.APPLICATION_JSON).content(invalidBody));
+        var withoutBody = mockMvc.perform(put("/api/v1/vehicles/1").header(HttpHeaders.AUTHORIZATION, driver));
+        var invalidId = mockMvc.perform(delete("/api/v1/vehicles/abc").header(HttpHeaders.AUTHORIZATION, driver));
+
+        // Assert
+        create.andExpect(status().isForbidden()).andExpect(jsonPath("$.title").value("Acesso negado"));
+        withoutBody.andExpect(status().isForbidden());
+        invalidId.andExpect(status().isForbidden());
+        verifyNoInteractions(vehicleService);
+    }
+
+    @Test
     void shouldLetAdminCreateVehicle() throws Exception {
         // Arrange
         when(vehicleService.create(any())).thenReturn(vehicle());

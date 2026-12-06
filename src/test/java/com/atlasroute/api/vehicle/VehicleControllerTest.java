@@ -4,6 +4,8 @@ import com.atlasroute.api.error.ConflictException;
 import com.atlasroute.api.error.ResourceNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -97,6 +99,23 @@ class VehicleControllerTest {
                 .andExpect(jsonPath("$.errors", hasSize(3)))
                 .andExpect(jsonPath("$.errors[*].field",
                         containsInAnyOrder("plate", "weightCapacityKg", "volumeCapacityM3")));
+        verifyNoInteractions(vehicleService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\\u0131BC1234", "\\u00dfB1234", "A-BC1234", "ABC1234-"})
+    void shouldReturn400WhenPlateIsNotAsciiPlateFormat(String plate) throws Exception {
+        // Arrange
+        var body = """
+                {"plate": "%s", "weightCapacityKg": 1000, "volumeCapacityM3": 10}
+                """.formatted(plate);
+
+        // Act
+        var result = mockMvc.perform(post(VEHICLES).contentType(MediaType.APPLICATION_JSON).content(body));
+
+        // Assert
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("plate"));
         verifyNoInteractions(vehicleService);
     }
 
