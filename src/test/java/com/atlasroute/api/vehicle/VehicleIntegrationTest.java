@@ -107,7 +107,7 @@ class VehicleIntegrationTest {
 
     @Test
     void shouldReturn409WhenUniqueConstraintCatchesDuplicatePlate() throws Exception {
-        // Arrange: a checagem prévia "não vê" a placa, como numa corrida entre dois cadastros
+        // Arrange
         create("ABC1234", 201);
         doReturn(false).when(vehicleRepository).existsByPlate(anyString());
 
