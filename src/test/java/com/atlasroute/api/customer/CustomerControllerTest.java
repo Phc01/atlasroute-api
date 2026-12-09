@@ -116,7 +116,8 @@ class CustomerControllerTest {
 
     @ParameterizedTest
     @CsvSource({"90.000001, 0, latitude", "-90.1, 0, latitude", "0, 180.5, longitude", "0, -180.000001, longitude",
-            "-23.5505201, 0, latitude", "0, -46.6333081, longitude"})
+            "-23.5505201, 0, latitude", "0, -46.6333081, longitude",
+            "100, 0, latitude", "-100, 0, latitude", "0, 1000, longitude", "0, -1000, longitude", "1e3, 0, latitude"})
     void shouldReturn400WhenCoordinateIsOutOfRangeOrTooPrecise(String latitude, String longitude, String field)
             throws Exception {
         // Arrange

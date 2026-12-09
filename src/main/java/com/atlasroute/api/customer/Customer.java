@@ -8,12 +8,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.Objects;
 
 @Entity
 @Table(name = "customers")
 public class Customer {
+
+    public static final int COORDINATE_SCALE = 6;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -66,10 +69,18 @@ public class Customer {
     }
 
     private void apply(String name, String address, BigDecimal latitude, BigDecimal longitude) {
-        this.name = Objects.requireNonNull(name, "name").strip();
-        this.address = Objects.requireNonNull(address, "address").strip();
-        this.latitude = Objects.requireNonNull(latitude, "latitude");
-        this.longitude = Objects.requireNonNull(longitude, "longitude");
+        String strippedName = Objects.requireNonNull(name, "name").strip();
+        String strippedAddress = Objects.requireNonNull(address, "address").strip();
+        BigDecimal scaledLatitude = toCoordinateScale(latitude, "latitude");
+        BigDecimal scaledLongitude = toCoordinateScale(longitude, "longitude");
+        this.name = strippedName;
+        this.address = strippedAddress;
+        this.latitude = scaledLatitude;
+        this.longitude = scaledLongitude;
+    }
+
+    private static BigDecimal toCoordinateScale(BigDecimal value, String field) {
+        return Objects.requireNonNull(value, field).setScale(COORDINATE_SCALE, RoundingMode.UNNECESSARY);
     }
 
     private void changeActive(boolean active, Instant now) {

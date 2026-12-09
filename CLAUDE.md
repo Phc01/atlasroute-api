@@ -166,7 +166,11 @@ Repositório: https://github.com/Phc01/atlasroute-api
   (nome até 120, endereço até 255, ambos sem ficar só com espaços; latitude `NUMERIC(8,6)` entre -90 e 90,
   longitude `NUMERIC(9,6)` entre -180 e 180, com CHECK no banco). CRUD em `/api/v1/customers` no mesmo
   padrão dos veículos (leitura para qualquer perfil, escrita só ADMIN em `ADMIN_WRITE_ROUTES`), sem
-  campo único (sem 409). Coordenada com mais de 6 casas decimais dá 400 (não arredonda).
+  campo único (sem 409). Coordenada com mais de 6 casas decimais dá 400 (não arredonda); a entidade
+  guarda sempre 6 casas (`setScale(6, UNNECESSARY)`), porque o PostgreSQL arredondaria em silêncio.
+  Em aberto da revisão do PR #28: DRIVER lê todos os clientes (na etapa 4 dá para limitar aos dos
+  seus romaneios), `(0, 0)` e latitude/longitude trocadas passam (avaliar área aproximada do Brasil),
+  e clique duplo cria cliente repetido.
 - Ideias anotadas na revisão do PR #26: um `PageParams` compartilhado para os parâmetros
   `page`/`size`/`active` (hoje copiados em usuários, veículos e motoristas) e recusar caractere de
   controle no meio de nomes.
@@ -206,7 +210,8 @@ antes do próximo passo). Só usar quando o Pedro pedir para criar ou usar bots.
   (bots só aceitam `question`, `status` ou `handoff`); a resposta chega por mensagem do Orca.
 - Avisos "ended its turn without answering" costumam ser intermediários: a resposta vem depois.
 - Padrão de cada tarefa: issue → mensagem para a triagem → branch a partir da `main` atualizada → PR →
-  mensagem para a revisão → aplicar o que fizer sentido → merge com o "sim" do Pedro.
+  mensagem para a revisão e para a investigação de bug (caça preventiva no PR, com cenários concretos
+  para tentar quebrar) → aplicar o que fizer sentido → merge com o "sim" do Pedro.
 - Bug que o bot de investigação reportar: conferir com um teste antes de corrigir.
 
 ### Antes de começar

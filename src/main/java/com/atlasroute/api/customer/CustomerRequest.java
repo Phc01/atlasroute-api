@@ -21,13 +21,13 @@ public record CustomerRequest(
         @NotNull(message = "é obrigatória")
         @DecimalMin(value = "-90", message = "deve estar entre -90 e 90")
         @DecimalMax(value = "90", message = "deve estar entre -90 e 90")
-        @Digits(integer = 2, fraction = 6, message = "deve ter no máximo 6 casas decimais")
+        @Digits(integer = 10, fraction = Customer.COORDINATE_SCALE, message = "deve ter no máximo 6 casas decimais")
         BigDecimal latitude,
 
         @NotNull(message = "é obrigatória")
         @DecimalMin(value = "-180", message = "deve estar entre -180 e 180")
         @DecimalMax(value = "180", message = "deve estar entre -180 e 180")
-        @Digits(integer = 3, fraction = 6, message = "deve ter no máximo 6 casas decimais")
+        @Digits(integer = 10, fraction = Customer.COORDINATE_SCALE, message = "deve ter no máximo 6 casas decimais")
         BigDecimal longitude
 ) {
 
