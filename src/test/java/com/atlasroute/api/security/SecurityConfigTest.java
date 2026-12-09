@@ -8,6 +8,9 @@ import com.atlasroute.api.auth.LoginService;
 import com.atlasroute.api.auth.RegistrationService;
 import com.atlasroute.api.config.ClockConfig;
 import com.atlasroute.api.config.JwtConfig;
+import com.atlasroute.api.customer.CustomerController;
+import com.atlasroute.api.customer.CustomerResponse;
+import com.atlasroute.api.customer.CustomerService;
 import com.atlasroute.api.driver.DriverController;
 import com.atlasroute.api.driver.DriverResponse;
 import com.atlasroute.api.driver.DriverService;
@@ -65,7 +68,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@link JwtService}). Os services são mocks: aqui só importa quem passa e quem é barrado.
  */
 @WebMvcTest(controllers = {UserController.class, StatusController.class, AuthController.class, VehicleController.class,
-        DriverController.class})
+        DriverController.class, CustomerController.class})
 @Import({SecurityConfig.class, ProblemDetailSecurityHandler.class, JwtConfig.class, ClockConfig.class, JwtService.class})
 class SecurityConfigTest {
 
@@ -98,6 +101,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private DriverService driverService;
+
+    @MockitoBean
+    private CustomerService customerService;
 
     @Test
     void shouldAllowPublicRoutesWithoutToken() throws Exception {
@@ -469,6 +475,80 @@ class SecurityConfigTest {
         ownProfile.andExpect(status().isUnauthorized());
         list.andExpect(status().isUnauthorized());
         verifyNoInteractions(driverService);
+    }
+
+    @Test
+    void shouldLetDriverReadCustomers() throws Exception {
+        // Arrange
+        var driver = bearer(7L, Role.DRIVER);
+        when(customerService.list(0, 20, null)).thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+        when(customerService.findById(4L)).thenReturn(customer());
+
+        // Act
+        var list = mockMvc.perform(get("/api/v1/customers").header(HttpHeaders.AUTHORIZATION, driver));
+        var one = mockMvc.perform(get("/api/v1/customers/4").header(HttpHeaders.AUTHORIZATION, driver));
+
+        // Assert
+        list.andExpect(status().isOk());
+        one.andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Mercado Central"));
+    }
+
+    @Test
+    void shouldReturn403BeforeValidationWhenDriverWritesCustomers() throws Exception {
+        // Arrange
+        var driver = bearer(7L, Role.DRIVER);
+        var invalidBody = "{\"latitude\": 500}";
+
+        // Act
+        var create = mockMvc.perform(post("/api/v1/customers").header(HttpHeaders.AUTHORIZATION, driver)
+                .contentType(MediaType.APPLICATION_JSON).content(invalidBody));
+        var update = mockMvc.perform(put("/api/v1/customers/4").header(HttpHeaders.AUTHORIZATION, driver));
+        var deactivate = mockMvc.perform(delete("/api/v1/customers/abc").header(HttpHeaders.AUTHORIZATION, driver));
+        var activate = mockMvc.perform(post("/api/v1/customers/4/activate").header(HttpHeaders.AUTHORIZATION, driver));
+
+        // Assert
+        create.andExpect(status().isForbidden()).andExpect(jsonPath("$.title").value("Acesso negado"));
+        update.andExpect(status().isForbidden());
+        deactivate.andExpect(status().isForbidden());
+        activate.andExpect(status().isForbidden());
+        verifyNoInteractions(customerService);
+    }
+
+    @Test
+    void shouldLetAdminCreateCustomer() throws Exception {
+        // Arrange
+        when(customerService.create(any())).thenReturn(customer());
+        var body = """
+                {"name": "Mercado Central", "address": "Rua A, 100", "latitude": -23.5, "longitude": -46.6}
+                """;
+
+        // Act
+        var result = mockMvc.perform(post("/api/v1/customers").header(HttpHeaders.AUTHORIZATION, bearer(1L, Role.ADMIN))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+
+        // Assert
+        result.andExpect(status().isCreated());
+    }
+
+    @Test
+    void shouldReturn401OnCustomersWithoutToken() throws Exception {
+        // Arrange
+        var route = "/api/v1/customers";
+
+        // Act
+        var list = mockMvc.perform(get(route));
+        var create = mockMvc.perform(post(route).contentType(MediaType.APPLICATION_JSON).content("{}"));
+
+        // Assert
+        list.andExpect(status().isUnauthorized());
+        create.andExpect(status().isUnauthorized());
+        verifyNoInteractions(customerService);
+    }
+
+    private static CustomerResponse customer() {
+        var now = Instant.parse("2026-12-08T12:00:00Z");
+        return new CustomerResponse(4L, "Mercado Central", "Rua A, 100", new BigDecimal("-23.500000"),
+                new BigDecimal("-46.600000"), true, now, now);
     }
 
     private static DriverResponse driver() {

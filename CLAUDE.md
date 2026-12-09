@@ -162,6 +162,11 @@ Repositório: https://github.com/Phc01/atlasroute-api
   usuário virar ADMIN depois, o motorista continua ligado a ele), e inativar um motorista não
   bloqueia o login nem o `/me` (devolve `active=false`). Ao escalar motorista num romaneio,
   exigir motorista ativo e usuário ainda DRIVER.
+- Etapa 3, tarefa 3 (issue #27, `feature/customer-crud`): `customer/` com migration `V6__create_customers.sql`
+  (nome até 120, endereço até 255, ambos sem ficar só com espaços; latitude `NUMERIC(8,6)` entre -90 e 90,
+  longitude `NUMERIC(9,6)` entre -180 e 180, com CHECK no banco). CRUD em `/api/v1/customers` no mesmo
+  padrão dos veículos (leitura para qualquer perfil, escrita só ADMIN em `ADMIN_WRITE_ROUTES`), sem
+  campo único (sem 409). Coordenada com mais de 6 casas decimais dá 400 (não arredonda).
 - Ideias anotadas na revisão do PR #26: um `PageParams` compartilhado para os parâmetros
   `page`/`size`/`active` (hoje copiados em usuários, veículos e motoristas) e recusar caractere de
   controle no meio de nomes.
