@@ -28,7 +28,13 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -207,7 +213,7 @@ class OrderIntegrationTest {
             var loaded = entityManager.find(Order.class, (long) id);
             jdbcTemplate.update("update orders set version = version + 1 where id = ?", id);
             return Optional.of(loaded);
-        }).when(orderRepository).findById((long) id);
+        }).when(orderRepository).findByIdForUpdate((long) id);
 
         // Act
         var update = putOrder(id, body(mercado.getId(), "20", "1", null));
@@ -222,6 +228,75 @@ class OrderIntegrationTest {
         var saved = jdbcTemplate.queryForMap("select status, weight_kg from orders where id = ?", id);
         assertThat(saved.get("status")).isEqualTo("PENDING");
         assertThat((BigDecimal) saved.get("weight_kg")).isEqualByComparingTo("10");
+    }
+
+    @Test
+    void shouldAnswer200ToEveryConcurrentCancelOfTheSameOrder() throws Exception {
+        // Arrange: cancelar é idempotente, então quem chega depois também recebe 200
+        var id = id(postOrder(admin, body(mercado.getId(), "10", "1", null)));
+        var statuses = concurrently(6, i -> postCancel(id));
+
+        // Assert
+        assertThat(statuses).containsOnly(200);
+        assertThat(orderRepository.findById((long) id).orElseThrow().getStatus()).isEqualTo(OrderStatus.CANCELED);
+    }
+
+    @Test
+    void shouldNeverLoseCancelWhenCancelAndUpdateRace() throws Exception {
+        // Arrange
+        var id = id(postOrder(admin, body(mercado.getId(), "10", "1", null)));
+
+        // Act
+        var statuses = concurrently(6, i -> i % 2 == 0
+                ? postCancel(id)
+                : putOrder(id, body(mercado.getId(), String.valueOf(20 + i), "1", null)));
+
+        // Assert: os PUT que chegam depois do cancelamento levam 409, e o pedido termina cancelado
+        assertThat(statuses).containsOnly(200, 409);
+        var saved = orderRepository.findById((long) id).orElseThrow();
+        assertThat(saved.getStatus()).isEqualTo(OrderStatus.CANCELED);
+    }
+
+    @Test
+    void shouldReturn400WhenNotesIsNotText() throws Exception {
+        // Arrange
+        var number = body(mercado.getId(), "1", "1", null).replace("\"notes\": null", "\"notes\": 123");
+        var bool = body(mercado.getId(), "1", "1", null).replace("\"notes\": null", "\"notes\": true");
+
+        // Act
+        var numberResult = postOrder(admin, number);
+        var boolResult = postOrder(admin, bool);
+
+        // Assert
+        numberResult.andExpect(status().isBadRequest());
+        boolResult.andExpect(status().isBadRequest());
+        assertThat(orderRepository.count()).isZero();
+    }
+
+    private List<Integer> concurrently(int threads, ThrowingRequest request) throws Exception {
+        var start = new CountDownLatch(1);
+        var executor = Executors.newFixedThreadPool(threads);
+        List<Future<Integer>> results = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            var index = i;
+            Callable<Integer> task = () -> {
+                start.await();
+                return request.perform(index).andReturn().getResponse().getStatus();
+            };
+            results.add(executor.submit(task));
+        }
+        start.countDown();
+        List<Integer> statuses = new ArrayList<>();
+        for (Future<Integer> future : results) {
+            statuses.add(future.get());
+        }
+        executor.shutdown();
+        return statuses;
+    }
+
+    @FunctionalInterface
+    private interface ThrowingRequest {
+        ResultActions perform(int index) throws Exception;
     }
 
     private ResultActions postOrder(String token, String body) throws Exception {

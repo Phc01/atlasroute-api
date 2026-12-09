@@ -198,8 +198,13 @@ Repositório: https://github.com/Phc01/atlasroute-api
   Para a etapa 4 (revisão do PR #34): inativar cliente com pedido `PENDING` é permitido, então o
   romaneio precisa ignorar ou bloquear pedido de cliente inativo; DRIVER lê todos os pedidos (com
   `notes`), dá para limitar aos dos seus romaneios; `If-Match` exige expor `version`/`ETag` na
-  resposta; dois cancelamentos simultâneos do mesmo pedido dão 200 e 409 (não 200 e 200);
-  com mais filtros, trocar os quatro métodos do repository por `Specification`.
+  resposta; com mais filtros, trocar os quatro métodos do repository por `Specification`.
+  Issue #35 (resolvida no PR #34): `PUT` e `cancel` leem o pedido com `findByIdForUpdate`
+  (`PESSIMISTIC_WRITE`), então cancelamentos simultâneos dão todos 200 e um `PUT` que chega depois do
+  cancelamento leva 409 de status; o `@Version` continua protegendo cópias velhas. A etapa 4 deve
+  ler o pedido do mesmo jeito ao escalar. O Jackson também recusa número ou booleano em campo de
+  texto (`"notes": 123`). Em aberto da #35: `?status=A&status=B` usa o primeiro, `GET /%20` dá 400
+  sem corpo, `@Size` conta UTF-16.
 - Ideias anotadas na revisão do PR #26: um `PageParams` compartilhado para os parâmetros
   `page`/`size`/`active` (hoje copiados em usuários, veículos e motoristas) e recusar caractere de
   controle no meio de nomes.

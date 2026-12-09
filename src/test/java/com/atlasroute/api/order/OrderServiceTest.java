@@ -43,6 +43,8 @@ class OrderServiceTest {
         customerRepository = mock(CustomerRepository.class);
         orderService = new OrderService(orderRepository, customerRepository, Clock.fixed(NOW, ZoneOffset.UTC));
         when(orderRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(orderRepository.findByIdForUpdate(any()))
+                .thenAnswer(invocation -> orderRepository.findById(invocation.getArgument(0)));
     }
 
     @Test

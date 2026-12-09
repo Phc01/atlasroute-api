@@ -61,7 +61,7 @@ public class OrderService {
 
     @Transactional
     public OrderResponse update(Long id, OrderRequest request) {
-        Order order = load(id);
+        Order order = loadForUpdate(id);
         if (!order.isPending()) {
             throw new ConflictException(ONLY_PENDING_CAN_CHANGE);
         }
@@ -74,7 +74,7 @@ public class OrderService {
 
     @Transactional
     public OrderResponse cancel(Long id) {
-        Order order = load(id);
+        Order order = loadForUpdate(id);
         if (order.getStatus() != OrderStatus.CANCELED && !order.isPending()) {
             throw new ConflictException(ONLY_PENDING_CAN_CANCEL);
         }
@@ -93,5 +93,9 @@ public class OrderService {
 
     private Order load(Long id) {
         return orderRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException(RESOURCE, id));
+    }
+
+    private Order loadForUpdate(Long id) {
+        return orderRepository.findByIdForUpdate(id).orElseThrow(() -> new ResourceNotFoundException(RESOURCE, id));
     }
 }
