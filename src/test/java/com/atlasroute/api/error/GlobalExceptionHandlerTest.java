@@ -10,6 +10,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -128,6 +129,21 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void shouldReturn409WithFriendlyMessageWhenRecordChangedConcurrently() throws Exception {
+        // Arrange
+        var route = "/test/errors/stale";
+
+        // Act
+        var result = mockMvc.perform(get(route));
+
+        // Assert
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Conflito"))
+                .andExpect(jsonPath("$.detail").value(GlobalExceptionHandler.CONCURRENT_UPDATE))
+                .andExpect(content().string(not(containsString("com.atlasroute"))));
+    }
+
+    @Test
     void shouldReturn500WithoutLeakingInternalMessageWhenErrorIsUnexpected() throws Exception {
         // Arrange
         var route = "/test/errors/unexpected";
@@ -182,6 +198,11 @@ class GlobalExceptionHandlerTest {
 
         @PostMapping
         void create(@Valid @RequestBody TestOrder order) {
+        }
+
+        @GetMapping("/stale")
+        void stale() {
+            throw new ObjectOptimisticLockingFailureException("com.atlasroute.api.order.Order", 9L);
         }
 
         @GetMapping("/unexpected")

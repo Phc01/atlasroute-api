@@ -14,6 +14,10 @@ import com.atlasroute.api.customer.CustomerService;
 import com.atlasroute.api.driver.DriverController;
 import com.atlasroute.api.driver.DriverResponse;
 import com.atlasroute.api.driver.DriverService;
+import com.atlasroute.api.order.OrderController;
+import com.atlasroute.api.order.OrderResponse;
+import com.atlasroute.api.order.OrderService;
+import com.atlasroute.api.order.OrderStatus;
 import com.atlasroute.api.status.StatusController;
 import com.atlasroute.api.user.Role;
 import com.atlasroute.api.user.User;
@@ -68,7 +72,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@link JwtService}). Os services são mocks: aqui só importa quem passa e quem é barrado.
  */
 @WebMvcTest(controllers = {UserController.class, StatusController.class, AuthController.class, VehicleController.class,
-        DriverController.class, CustomerController.class})
+        DriverController.class, CustomerController.class, OrderController.class})
 @Import({SecurityConfig.class, ProblemDetailSecurityHandler.class, JwtConfig.class, ClockConfig.class, JwtService.class})
 class SecurityConfigTest {
 
@@ -104,6 +108,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private CustomerService customerService;
+
+    @MockitoBean
+    private OrderService orderService;
 
     @Test
     void shouldAllowPublicRoutesWithoutToken() throws Exception {
@@ -543,6 +550,84 @@ class SecurityConfigTest {
         list.andExpect(status().isUnauthorized());
         create.andExpect(status().isUnauthorized());
         verifyNoInteractions(customerService);
+    }
+
+    @Test
+    void shouldLetDriverReadOrders() throws Exception {
+        // Arrange
+        var driver = bearer(7L, Role.DRIVER);
+        when(orderService.list(0, 20, null, null)).thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+        when(orderService.findById(9L)).thenReturn(order());
+
+        // Act
+        var list = mockMvc.perform(get("/api/v1/orders").header(HttpHeaders.AUTHORIZATION, driver));
+        var one = mockMvc.perform(get("/api/v1/orders/9").header(HttpHeaders.AUTHORIZATION, driver));
+
+        // Assert
+        list.andExpect(status().isOk());
+        one.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
+    @Test
+    void shouldReturn403BeforeValidationWhenDriverWritesOrders() throws Exception {
+        // Arrange
+        var driver = bearer(7L, Role.DRIVER);
+        var invalidBody = "{\"weightKg\": -1}";
+
+        // Act
+        var create = mockMvc.perform(post("/api/v1/orders").header(HttpHeaders.AUTHORIZATION, driver)
+                .contentType(MediaType.APPLICATION_JSON).content(invalidBody));
+        var update = mockMvc.perform(put("/api/v1/orders/9").header(HttpHeaders.AUTHORIZATION, driver));
+        var cancel = mockMvc.perform(post("/api/v1/orders/abc/cancel").header(HttpHeaders.AUTHORIZATION, driver));
+        var delete = mockMvc.perform(delete("/api/v1/orders/9").header(HttpHeaders.AUTHORIZATION, driver));
+
+        // Assert
+        create.andExpect(status().isForbidden()).andExpect(jsonPath("$.title").value("Acesso negado"));
+        update.andExpect(status().isForbidden());
+        cancel.andExpect(status().isForbidden());
+        delete.andExpect(status().isForbidden());
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    void shouldLetAdminCreateAndCancelOrder() throws Exception {
+        // Arrange
+        var adminToken = bearer(1L, Role.ADMIN);
+        when(orderService.create(any())).thenReturn(order());
+        when(orderService.cancel(9L)).thenReturn(order());
+        var body = """
+                {"customerId": 4, "weightKg": 10, "volumeM3": 1}
+                """;
+
+        // Act
+        var create = mockMvc.perform(post("/api/v1/orders").header(HttpHeaders.AUTHORIZATION, adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+        var cancel = mockMvc.perform(post("/api/v1/orders/9/cancel").header(HttpHeaders.AUTHORIZATION, adminToken));
+
+        // Assert
+        create.andExpect(status().isCreated());
+        cancel.andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldReturn401OnOrdersWithoutToken() throws Exception {
+        // Arrange
+        var route = "/api/v1/orders";
+
+        // Act
+        var list = mockMvc.perform(get(route));
+        var cancel = mockMvc.perform(post(route + "/9/cancel"));
+
+        // Assert
+        list.andExpect(status().isUnauthorized());
+        cancel.andExpect(status().isUnauthorized());
+        verifyNoInteractions(orderService);
+    }
+
+    private static OrderResponse order() {
+        var now = Instant.parse("2026-12-09T12:00:00Z");
+        return new OrderResponse(9L, 4L, "Mercado", new BigDecimal("10.00"), new BigDecimal("1.000"),
+                OrderStatus.PENDING, null, now, now);
     }
 
     private static CustomerResponse customer() {

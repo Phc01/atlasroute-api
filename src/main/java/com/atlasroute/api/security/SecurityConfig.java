@@ -53,7 +53,8 @@ public class SecurityConfig {
 
     static final String[] ADMIN_WRITE_ROUTES = {
             "/api/v1/vehicles", "/api/v1/vehicles/**",
-            "/api/v1/customers", "/api/v1/customers/**"
+            "/api/v1/customers", "/api/v1/customers/**",
+            "/api/v1/orders", "/api/v1/orders/**"
     };
 
     static final String[] AUTHENTICATED_READ_ROUTES = {

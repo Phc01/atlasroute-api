@@ -64,6 +64,7 @@ class CustomerIntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        jdbcTemplate.update("delete from orders");
         customerRepository.deleteAllInBatch();
         jdbcTemplate.update("delete from users where email like ?", "%" + EMAIL_SUFFIX);
     }
