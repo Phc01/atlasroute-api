@@ -15,11 +15,13 @@ public record CustomerRequest(
         @NotBlank(message = "é obrigatório")
         @Size(max = 120, message = "deve ter no máximo 120 caracteres")
         @Pattern(regexp = TextRules.PRINTABLE_TEXT, message = TextRules.PRINTABLE_TEXT_MESSAGE)
+        @Pattern(regexp = TextRules.HAS_LETTER_OR_DIGIT, message = TextRules.HAS_LETTER_OR_DIGIT_MESSAGE)
         String name,
 
         @NotBlank(message = "é obrigatório")
         @Size(max = 255, message = "deve ter no máximo 255 caracteres")
         @Pattern(regexp = TextRules.PRINTABLE_TEXT, message = TextRules.PRINTABLE_TEXT_MESSAGE)
+        @Pattern(regexp = TextRules.HAS_LETTER_OR_DIGIT, message = TextRules.HAS_LETTER_OR_DIGIT_MESSAGE)
         String address,
 
         @NotNull(message = "é obrigatória")

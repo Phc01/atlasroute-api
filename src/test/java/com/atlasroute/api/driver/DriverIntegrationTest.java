@@ -294,6 +294,29 @@ class DriverIntegrationTest {
     }
 
     @Test
+    void shouldReturn400WhenUserIdIsWrittenWithDecimalPointOrExponent() throws Exception {
+        // Arrange: campo inteiro só aceita número inteiro no JSON, mesmo quando o valor é exato
+        var ana = user("ana", Role.DRIVER);
+        var withPoint = """
+                {"userId": %s.0, "name": "Ana", "licenseNumber": "12345678901"}
+                """.formatted(ana.getId());
+        var withExponent = """
+                {"userId": %se0, "name": "Ana", "licenseNumber": "12345678901"}
+                """.formatted(ana.getId());
+
+        // Act
+        var pointResult = mockMvc.perform(post(DRIVERS).header(HttpHeaders.AUTHORIZATION, admin)
+                .contentType(MediaType.APPLICATION_JSON).content(withPoint));
+        var exponentResult = mockMvc.perform(post(DRIVERS).header(HttpHeaders.AUTHORIZATION, admin)
+                .contentType(MediaType.APPLICATION_JSON).content(withExponent));
+
+        // Assert
+        pointResult.andExpect(status().isBadRequest());
+        exponentResult.andExpect(status().isBadRequest());
+        assertThat(driverRepository.count()).isZero();
+    }
+
+    @Test
     void shouldReturnSameTimestampsOnCreateAndRead() throws Exception {
         // Arrange
         var ana = user("ana", Role.DRIVER);

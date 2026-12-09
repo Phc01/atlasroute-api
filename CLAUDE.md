@@ -178,7 +178,12 @@ Repositório: https://github.com/Phc01/atlasroute-api
   de usuário, `TextRules.normalizeSpaces` (espaço Unicode vira espaço comum, ZWSP/BOM somem) em todo
   nome/endereço, escala fixa nas capacidades do veículo e Jackson estrito (`accept-float-as-int: false`
   e `config/JacksonConfig` recusando número em texto): `userId 9.9` ou `9.0` e `"1000"` dão 400.
-  Todo campo de texto livre novo (ex.: observação do pedido) usa `normalizeSpaces` + `PRINTABLE_TEXT`.
+  Todo campo de texto livre novo (ex.: observação do pedido) usa `normalizeSpaces` + `PRINTABLE_TEXT`
+  (recusa `\p{Cc}`, `\p{Cf}` menos ZWJ/ZWNJ, e surrogate solto) + `HAS_LETTER_OR_DIGIT`.
+  O `JacksonConfig` vale para todo `ObjectMapper` do Boot, inclusive `RestClient`/`WebClient` criados
+  pelo builder: um cliente externo (geocodificação, rotas) que receba número como texto (o Nominatim
+  manda `"lat": "-23.55"`) precisa de um `ObjectMapper` próprio. Em `@WebMvcTest` o `JacksonConfig` não
+  é carregado; a regra só é testada na integração.
 - Ideias anotadas na revisão do PR #26: um `PageParams` compartilhado para os parâmetros
   `page`/`size`/`active` (hoje copiados em usuários, veículos e motoristas) e recusar caractere de
   controle no meio de nomes.

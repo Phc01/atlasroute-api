@@ -190,6 +190,44 @@ class CustomerIntegrationTest {
         result.andExpect(status().isCreated()).andExpect(jsonPath("$.latitude").value(1.123456));
     }
 
+    @Test
+    void shouldReturn400WhenCoordinateIsSentAsText() throws Exception {
+        // Arrange
+        var body = body("Mercado", "Rua A", "\"-23.5\"", "-46.6");
+
+        // Act
+        var result = postCustomer(admin, body);
+
+        // Assert
+        result.andExpect(status().isBadRequest());
+        assertThat(customerRepository.count()).isZero();
+    }
+
+    @Test
+    void shouldNormalizeUnicodeSpacesAndRejectInvisibleOrDirectionCharacters() throws Exception {
+        // Arrange
+        var spaced = body("Mercado\\u00a0Central", "\\u2003Av.\\u00a0Paulista,\\u00a0\\u00a0 1000\\u200b", "0", "0");
+        var direction = body("Mercado\\u202eCentral", "Rua A", "0", "0");
+        var hangulFiller = body("\\u3164", "Rua A", "0", "0");
+        var punctuationOnly = body("...", "Rua A", "0", "0");
+
+        // Act
+        var spacedResult = postCustomer(admin, spaced);
+        var directionResult = postCustomer(admin, direction);
+        var fillerResult = postCustomer(admin, hangulFiller);
+        var punctuationResult = postCustomer(admin, punctuationOnly);
+
+        // Assert
+        spacedResult.andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Mercado Central"))
+                .andExpect(jsonPath("$.address").value("Av. Paulista, 1000"));
+        directionResult.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("name"));
+        fillerResult.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("name"));
+        punctuationResult.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].message").value("deve ter ao menos uma letra ou número"));
+        assertThat(customerRepository.count()).isEqualTo(1);
+    }
+
     private ResultActions postCustomer(String token, String body) throws Exception {
         return mockMvc.perform(post(CUSTOMERS).header(HttpHeaders.AUTHORIZATION, token)
                 .contentType(MediaType.APPLICATION_JSON).content(body));
