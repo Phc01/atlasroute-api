@@ -201,6 +201,55 @@ class VehicleIntegrationTest {
         activate.andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
     }
 
+    @Test
+    void shouldReturnSameCapacitiesAndTimestampsOnWritesAndRead() throws Exception {
+        // Arrange: antes o POST devolvia 1E+3 e 100.5, e o GET 1000.00 e 100.50
+        var body = """
+                {"plate": "ABC1234", "weightCapacityKg": 1E3, "volumeCapacityM3": 100.5}
+                """;
+        var created = mockMvc.perform(post(VEHICLES).header(HttpHeaders.AUTHORIZATION, admin)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int id = JsonPath.read(created, "$.id");
+        var updateBody = """
+                {"plate": "ABC1234", "weightCapacityKg": 2000.10, "volumeCapacityM3": 7}
+                """;
+
+        // Act
+        var readAfterCreate = read(id);
+        var updated = mockMvc.perform(put(VEHICLES + "/" + id).header(HttpHeaders.AUTHORIZATION, admin)
+                .contentType(MediaType.APPLICATION_JSON).content(updateBody)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var readAfterUpdate = read(id);
+
+        // Assert
+        assertThat(readAfterCreate).isEqualTo(created);
+        assertThat(created).contains("\"weightCapacityKg\":1000.00", "\"volumeCapacityM3\":100.500");
+        assertThat(readAfterUpdate).isEqualTo(updated);
+        assertThat(updated).contains("\"weightCapacityKg\":2000.10", "\"volumeCapacityM3\":7.000");
+    }
+
+    @Test
+    void shouldReturn400WhenCapacityIsSentAsText() throws Exception {
+        // Arrange
+        var body = """
+                {"plate": "ABC1234", "weightCapacityKg": "1000", "volumeCapacityM3": 10}
+                """;
+
+        // Act
+        var result = mockMvc.perform(post(VEHICLES).header(HttpHeaders.AUTHORIZATION, admin)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+
+        // Assert
+        result.andExpect(status().isBadRequest());
+        assertThat(vehicleRepository.count()).isZero();
+    }
+
+    private String read(int id) throws Exception {
+        return mockMvc.perform(get(VEHICLES + "/" + id).header(HttpHeaders.AUTHORIZATION, driver))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
     private int create(String plate, int expectedStatus) throws Exception {
         var json = postVehicle(plate).andExpect(status().is(expectedStatus))
                 .andReturn().getResponse().getContentAsString();

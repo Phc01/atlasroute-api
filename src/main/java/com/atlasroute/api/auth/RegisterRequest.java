@@ -2,8 +2,10 @@ package com.atlasroute.api.auth;
 
 import com.atlasroute.api.user.User;
 import com.atlasroute.api.validation.MaxUtf8Bytes;
+import com.atlasroute.api.validation.TextRules;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -16,6 +18,8 @@ import jakarta.validation.constraints.Size;
 public record RegisterRequest(
         @NotBlank(message = "é obrigatório")
         @Size(max = 120, message = "deve ter no máximo 120 caracteres")
+        @Pattern(regexp = TextRules.PRINTABLE_TEXT, message = TextRules.PRINTABLE_TEXT_MESSAGE)
+        @Pattern(regexp = TextRules.HAS_LETTER_OR_DIGIT, message = TextRules.HAS_LETTER_OR_DIGIT_MESSAGE)
         String name,
 
         @NotBlank(message = "é obrigatório")
@@ -30,7 +34,7 @@ public record RegisterRequest(
 ) {
 
     public RegisterRequest {
-        name = name == null ? null : name.strip();
+        name = TextRules.normalizeSpaces(name);
         email = email == null ? null : User.normalizeEmail(email.strip());
     }
 

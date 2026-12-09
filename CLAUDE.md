@@ -168,14 +168,22 @@ Repositório: https://github.com/Phc01/atlasroute-api
   padrão dos veículos (leitura para qualquer perfil, escrita só ADMIN em `ADMIN_WRITE_ROUTES`), sem
   campo único (sem 409). Coordenada com mais de 6 casas decimais dá 400 (não arredonda); a entidade
   guarda sempre 6 casas (`setScale(6, UNNECESSARY)`), porque o PostgreSQL arredondaria em silêncio.
-  Em aberto da revisão do PR #28: DRIVER lê todos os clientes (na etapa 4 dá para limitar aos dos
-  seus romaneios), `(0, 0)` e latitude/longitude trocadas passam (avaliar área aproximada do Brasil),
-  e clique duplo cria cliente repetido.
+  Decisão do Pedro: o DRIVER pode ler todos os clientes, sem restrição. Em aberto da revisão do
+  PR #28: `(0, 0)` e latitude/longitude trocadas passam (avaliar área aproximada do Brasil na
+  etapa 5) e clique duplo cria cliente repetido.
 - Issue #29 (achados do bot de bug no PR #28, resolvida nele): `validation/TextRules.PRINTABLE_TEXT`
   recusa caractere de controle e surrogate solto (U+0000 dava 500 no PostgreSQL); o bean `Clock` anda
   em microssegundos (`Clock.tick`), igual ao `TIMESTAMPTZ`, para o POST e o GET devolverem o mesmo
-  horário. Issue #30: aplicar o mesmo `TextRules` em motoristas e cadastro de usuário, escala fixa
-  nas capacidades do veículo e Jackson sem aceitar decimal em campo inteiro (`userId 9.9` vira 9).
+  horário. Issue #30 (`fix/text-and-format-findings`): o mesmo `TextRules` em motoristas e cadastro
+  de usuário, `TextRules.normalizeSpaces` (espaço Unicode vira espaço comum, ZWSP/BOM somem) em todo
+  nome/endereço, escala fixa nas capacidades do veículo e Jackson estrito (`accept-float-as-int: false`
+  e `config/JacksonConfig` recusando número em texto): `userId 9.9` ou `9.0` e `"1000"` dão 400.
+  Todo campo de texto livre novo (ex.: observação do pedido) usa `normalizeSpaces` + `PRINTABLE_TEXT`
+  (recusa `\p{Cc}`, `\p{Cf}` menos ZWJ/ZWNJ, e surrogate solto) + `HAS_LETTER_OR_DIGIT`.
+  O `JacksonConfig` vale para todo `ObjectMapper` do Boot, inclusive `RestClient`/`WebClient` criados
+  pelo builder: um cliente externo (geocodificação, rotas) que receba número como texto (o Nominatim
+  manda `"lat": "-23.55"`) precisa de um `ObjectMapper` próprio. Em `@WebMvcTest` o `JacksonConfig` não
+  é carregado; a regra só é testada na integração.
 - Ideias anotadas na revisão do PR #26: um `PageParams` compartilhado para os parâmetros
   `page`/`size`/`active` (hoje copiados em usuários, veículos e motoristas) e recusar caractere de
   controle no meio de nomes.
