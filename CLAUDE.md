@@ -193,7 +193,13 @@ Repositório: https://github.com/Phc01/atlasroute-api
   do pedido; manter o mesmo cliente que ficou inativo é permitido. Filtros `status` e `customerId`.
   `Order` tem `@Version`: edição concorrente vira 409 (`GlobalExceptionHandler.CONCURRENT_UPDATE`,
   que trata qualquer `OptimisticLockingFailureException`). A etapa 4 muda o status para `ASSIGNED` e
-  `DELIVERED`. Testes que apagam clientes apagam `orders` antes (FK).
+  `DELIVERED`. Testes que apagam clientes apagam `orders` antes (FK). `notes` não exige letra
+  (texto livre: "🚚" passa).
+  Para a etapa 4 (revisão do PR #34): inativar cliente com pedido `PENDING` é permitido, então o
+  romaneio precisa ignorar ou bloquear pedido de cliente inativo; DRIVER lê todos os pedidos (com
+  `notes`), dá para limitar aos dos seus romaneios; `If-Match` exige expor `version`/`ETag` na
+  resposta; dois cancelamentos simultâneos do mesmo pedido dão 200 e 409 (não 200 e 200);
+  com mais filtros, trocar os quatro métodos do repository por `Specification`.
 - Ideias anotadas na revisão do PR #26: um `PageParams` compartilhado para os parâmetros
   `page`/`size`/`active` (hoje copiados em usuários, veículos e motoristas) e recusar caractere de
   controle no meio de nomes.

@@ -29,7 +29,6 @@ public record OrderRequest(
 
         @Size(max = Order.NOTES_MAX_LENGTH, message = "deve ter no máximo 500 caracteres")
         @Pattern(regexp = TextRules.PRINTABLE_TEXT, message = TextRules.PRINTABLE_TEXT_MESSAGE)
-        @Pattern(regexp = TextRules.HAS_LETTER_OR_DIGIT, message = TextRules.HAS_LETTER_OR_DIGIT_MESSAGE)
         String notes
 ) {
 

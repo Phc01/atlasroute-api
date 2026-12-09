@@ -99,6 +99,22 @@ class OrderControllerTest {
         assertThat(captor.getValue().notes()).isNull();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"🚚", "!!", "***"})
+    void shouldAcceptNotesWithoutLettersBecauseItIsFreeText(String notes) throws Exception {
+        // Arrange
+        when(orderService.create(any())).thenReturn(response(9L, OrderStatus.PENDING));
+        var body = """
+                {"customerId": 4, "weightKg": 1, "volumeM3": 1, "notes": "%s"}
+                """.formatted(notes);
+
+        // Act
+        var result = mockMvc.perform(post(ORDERS).contentType(MediaType.APPLICATION_JSON).content(body));
+
+        // Assert
+        result.andExpect(status().isCreated());
+    }
+
     @Test
     void shouldReturn400WithEveryInvalidField() throws Exception {
         // Arrange

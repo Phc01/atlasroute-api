@@ -4,10 +4,13 @@ import com.atlasroute.api.TestcontainersConfiguration;
 import com.atlasroute.api.auth.JwtService;
 import com.atlasroute.api.customer.Customer;
 import com.atlasroute.api.customer.CustomerRepository;
+import com.atlasroute.api.error.GlobalExceptionHandler;
 import com.atlasroute.api.user.Role;
 import com.atlasroute.api.user.User;
 import com.atlasroute.api.user.UserRepository;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,22 +18,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -57,11 +59,14 @@ class OrderIntegrationTest {
     @Autowired
     private CustomerRepository customerRepository;
 
-    @Autowired
+    @MockitoSpyBean
     private OrderRepository orderRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private String admin;
     private String driver;
@@ -179,42 +184,44 @@ class OrderIntegrationTest {
     }
 
     @Test
-    void shouldLetOnlyOneOfConcurrentChangesWinAndAnswer409ToTheOthers() throws Exception {
-        // Arrange: sem @Version o último PUT apagaria em silêncio o cancelamento
+    void shouldRefuseToSaveStaleCopyAfterAnotherRequestCancelledTheOrder() throws Exception {
+        // Arrange: a cópia é lida antes do cancelamento e gravada depois, como numa corrida
         var id = id(postOrder(admin, body(mercado.getId(), "10", "1", null)));
-        int threads = 6;
-        var start = new CountDownLatch(1);
-        var executor = Executors.newFixedThreadPool(threads);
-        List<Future<Integer>> results = new ArrayList<>();
-        for (int i = 0; i < threads; i++) {
-            var weight = String.valueOf(11 + i);
-            Callable<Integer> task = i % 2 == 0
-                    ? () -> {
-                        start.await();
-                        return postCancel(id).andReturn().getResponse().getStatus();
-                    }
-                    : () -> {
-                        start.await();
-                        return putOrder(id, body(mercado.getId(), weight, "1", null)).andReturn().getResponse()
-                                .getStatus();
-                    };
-            results.add(executor.submit(task));
-        }
+        var stale = orderRepository.findById((long) id).orElseThrow();
+        postCancel(id).andExpect(status().isOk());
+        stale.update(stale.getCustomer(), new BigDecimal("99"), BigDecimal.ONE, null, Instant.now());
+
+        // Act + Assert: sem @Version esta gravação devolveria o pedido a PENDING com peso 99
+        assertThatThrownBy(() -> orderRepository.saveAndFlush(stale))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+        var saved = orderRepository.findById((long) id).orElseThrow();
+        assertThat(saved.getStatus()).isEqualTo(OrderStatus.CANCELED);
+        assertThat(saved.getWeightKg()).isEqualByComparingTo("10");
+    }
+
+    @Test
+    void shouldAnswer409WhenOrderChangesBetweenReadAndWriteOfTheSameRequest() throws Exception {
+        // Arrange: outra requisição grava o pedido logo depois de esta ler (a versão sobe no banco)
+        var id = id(postOrder(admin, body(mercado.getId(), "10", "1", null)));
+        doAnswer(invocation -> {
+            var loaded = entityManager.find(Order.class, (long) id);
+            jdbcTemplate.update("update orders set version = version + 1 where id = ?", id);
+            return Optional.of(loaded);
+        }).when(orderRepository).findById((long) id);
 
         // Act
-        start.countDown();
-        List<Integer> statuses = new ArrayList<>();
-        for (Future<Integer> future : results) {
-            statuses.add(future.get());
-        }
-        executor.shutdown();
+        var update = putOrder(id, body(mercado.getId(), "20", "1", null));
+        var cancel = postCancel(id);
 
         // Assert
-        assertThat(statuses).containsOnly(200, 409);
-        var saved = orderRepository.findById((long) id).orElseThrow();
-        if (saved.getStatus() == OrderStatus.CANCELED) {
-            assertThat(saved.getWeightKg()).isEqualByComparingTo("10");
-        }
+        update.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Conflito"))
+                .andExpect(jsonPath("$.detail").value(GlobalExceptionHandler.CONCURRENT_UPDATE));
+        cancel.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(GlobalExceptionHandler.CONCURRENT_UPDATE));
+        var saved = jdbcTemplate.queryForMap("select status, weight_kg from orders where id = ?", id);
+        assertThat(saved.get("status")).isEqualTo("PENDING");
+        assertThat((BigDecimal) saved.get("weight_kg")).isEqualByComparingTo("10");
     }
 
     private ResultActions postOrder(String token, String body) throws Exception {
