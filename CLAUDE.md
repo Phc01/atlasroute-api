@@ -171,6 +171,11 @@ Repositório: https://github.com/Phc01/atlasroute-api
   Em aberto da revisão do PR #28: DRIVER lê todos os clientes (na etapa 4 dá para limitar aos dos
   seus romaneios), `(0, 0)` e latitude/longitude trocadas passam (avaliar área aproximada do Brasil),
   e clique duplo cria cliente repetido.
+- Issue #29 (achados do bot de bug no PR #28, resolvida nele): `validation/TextRules.PRINTABLE_TEXT`
+  recusa caractere de controle e surrogate solto (U+0000 dava 500 no PostgreSQL); o bean `Clock` anda
+  em microssegundos (`Clock.tick`), igual ao `TIMESTAMPTZ`, para o POST e o GET devolverem o mesmo
+  horário. Issue #30: aplicar o mesmo `TextRules` em motoristas e cadastro de usuário, escala fixa
+  nas capacidades do veículo e Jackson sem aceitar decimal em campo inteiro (`userId 9.9` vira 9).
 - Ideias anotadas na revisão do PR #26: um `PageParams` compartilhado para os parâmetros
   `page`/`size`/`active` (hoje copiados em usuários, veículos e motoristas) e recusar caractere de
   controle no meio de nomes.

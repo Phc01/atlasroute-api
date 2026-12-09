@@ -143,6 +143,53 @@ class CustomerIntegrationTest {
         deactivate.andExpect(status().isNotFound());
     }
 
+    @Test
+    void shouldReturn400NotServerErrorForControlCharactersOrBrokenUnicode() throws Exception {
+        // Arrange: o PostgreSQL recusa U+0000 e o driver troca surrogate solto por "?"
+        var nul = body("a\\u0000b", "Rua A", "1", "1");
+        var loneSurrogate = body("Mercado", "Rua \\ud800", "1", "1");
+        var newline = body("Mercado", "Rua A\\n100", "1", "1");
+
+        // Act
+        var nulResult = postCustomer(admin, nul);
+        var surrogateResult = postCustomer(admin, loneSurrogate);
+        var newlineResult = postCustomer(admin, newline);
+
+        // Assert
+        nulResult.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("name"));
+        surrogateResult.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("address"));
+        newlineResult.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("address"));
+        assertThat(customerRepository.count()).isZero();
+    }
+
+    @Test
+    void shouldReturnSameCoordinatesAndTimestampsOnPostAndGet() throws Exception {
+        // Arrange
+        var created = postCustomer(admin, body("Mercado", "Rua A", "1.5", "-9E1")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int id = JsonPath.read(created, "$.id");
+
+        // Act
+        var read = mockMvc.perform(get(CUSTOMERS + "/" + id).header(HttpHeaders.AUTHORIZATION, driver))
+                .andReturn().getResponse().getContentAsString();
+
+        // Assert
+        assertThat(read).isEqualTo(created);
+        assertThat(created).contains("\"latitude\":1.500000", "\"longitude\":-90.000000");
+    }
+
+    @Test
+    void shouldAcceptTrailingZeroBeyondSixDecimalPlaces() throws Exception {
+        // Arrange
+        var body = body("Mercado", "Rua A", "1.1234560", "0");
+
+        // Act
+        var result = postCustomer(admin, body);
+
+        // Assert
+        result.andExpect(status().isCreated()).andExpect(jsonPath("$.latitude").value(1.123456));
+    }
+
     private ResultActions postCustomer(String token, String body) throws Exception {
         return mockMvc.perform(post(CUSTOMERS).header(HttpHeaders.AUTHORIZATION, token)
                 .contentType(MediaType.APPLICATION_JSON).content(body));
