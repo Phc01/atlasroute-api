@@ -41,6 +41,7 @@ class CustomerRepositoryTest {
 
     @BeforeEach
     void cleanUp() {
+        jdbcTemplate.update("delete from orders");
         customerRepository.deleteAllInBatch();
     }
 

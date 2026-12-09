@@ -184,11 +184,33 @@ Repositório: https://github.com/Phc01/atlasroute-api
   pelo builder: um cliente externo (geocodificação, rotas) que receba número como texto (o Nominatim
   manda `"lat": "-23.55"`) precisa de um `ObjectMapper` próprio. Em `@WebMvcTest` o `JacksonConfig` não
   é carregado; a regra só é testada na integração.
+- Etapa 3, tarefa 4 (issue #33, `feature/order-crud`): `order/` com migration `V7__create_orders.sql`
+  (FK para `customers`, peso `NUMERIC(10,2)` e volume `NUMERIC(8,3)` positivos, `status` com CHECK,
+  `notes` opcional até 500 com `TextRules`, coluna `version`). CRUD em `/api/v1/orders` com escrita só
+  ADMIN (`ADMIN_WRITE_ROUTES`); sem `DELETE` (405): `POST /{id}/cancel` cancela pedido `PENDING`
+  (idempotente se já `CANCELED`, 409 se `ASSIGNED`/`DELIVERED`). `PUT` só em pedido `PENDING`.
+  Cliente precisa existir (404) e estar ativo (409) para receber pedido novo ou ao trocar o cliente
+  do pedido; manter o mesmo cliente que ficou inativo é permitido. Filtros `status` e `customerId`.
+  `Order` tem `@Version`: edição concorrente vira 409 (`GlobalExceptionHandler.CONCURRENT_UPDATE`,
+  que trata qualquer `OptimisticLockingFailureException`). A etapa 4 muda o status para `ASSIGNED` e
+  `DELIVERED`. Testes que apagam clientes apagam `orders` antes (FK). `notes` não exige letra
+  (texto livre: "🚚" passa).
+  Para a etapa 4 (revisão do PR #34): inativar cliente com pedido `PENDING` é permitido, então o
+  romaneio precisa ignorar ou bloquear pedido de cliente inativo; DRIVER lê todos os pedidos (com
+  `notes`), dá para limitar aos dos seus romaneios; `If-Match` exige expor `version`/`ETag` na
+  resposta; com mais filtros, trocar os quatro métodos do repository por `Specification`.
+  Issue #35 (resolvida no PR #34): `PUT` e `cancel` leem o pedido com `findByIdForUpdate`
+  (`PESSIMISTIC_WRITE`), então cancelamentos simultâneos dão todos 200 e um `PUT` que chega depois do
+  cancelamento leva 409 de status; o `@Version` continua protegendo cópias velhas. A etapa 4 deve
+  ler o pedido do mesmo jeito ao escalar. O Jackson também recusa número ou booleano em campo de
+  texto (`"notes": 123`). Em aberto da #35: `?status=A&status=B` usa o primeiro, `GET /%20` dá 400
+  sem corpo, `@Size` conta UTF-16.
 - Ideias anotadas na revisão do PR #26: um `PageParams` compartilhado para os parâmetros
   `page`/`size`/`active` (hoje copiados em usuários, veículos e motoristas) e recusar caractere de
   controle no meio de nomes.
-- Pendência (antes da etapa 4): controle de concorrência na edição (`@Version` + `If-Match`/409);
-  hoje dois ADMIN editando o mesmo veículo, vale o último.
+- Pendência (antes da etapa 4): controle de concorrência na edição (`@Version` + `If-Match`/409)
+  em veículos, motoristas e clientes; hoje dois ADMIN editando o mesmo veículo, vale o último.
+  Pedidos já têm `@Version` (sem `If-Match` ainda).
 - `UserRepository.findByEmail`/`existsByEmail` normalizam o e-mail na consulta (`lower(trim())`),
   então o service passa o e-mail como foi digitado; o banco rejeita e-mail não normalizado
   (`ck_users_email_normalized`).
