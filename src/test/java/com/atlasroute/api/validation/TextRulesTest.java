@@ -1,6 +1,7 @@
 package com.atlasroute.api.validation;
 
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,5 +32,48 @@ class TextRulesTest {
 
         // Assert
         assertThat(matches).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            " Ana  Souza |Ana Souza",
+            "​Ana⁠ Souza﻿|Ana Souza",
+            "  Ana   Souza  |Ana Souza",
+            "Ana Souza|Ana Souza"})
+    void shouldTurnUnicodeSpacesIntoOneSpaceAndDropZeroWidthCharacters(String typed, String expected) {
+        // Arrange
+        var text = typed;
+
+        // Act
+        var normalized = TextRules.normalizeSpaces(text);
+
+        // Assert
+        assertThat(normalized).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {" ", "​", " ​﻿", "  "})
+    void shouldTurnInvisibleOnlyTextIntoEmpty(String typed) {
+        // Arrange
+        var text = typed;
+
+        // Act
+        var normalized = TextRules.normalizeSpaces(text);
+
+        // Assert: vazio, então o @NotBlank recusa
+        assertThat(normalized).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Família 👨‍👩‍👧", "a\tb"})
+    void shouldKeepZeroWidthJoinerAndLeaveControlCharactersForValidation(String typed) {
+        // Arrange
+        var text = typed;
+
+        // Act
+        var normalized = TextRules.normalizeSpaces(text);
+
+        // Assert
+        assertThat(normalized).isEqualTo(typed);
     }
 }

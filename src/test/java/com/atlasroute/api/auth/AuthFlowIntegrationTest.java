@@ -186,6 +186,28 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.page.totalElements").value(2));
     }
 
+    @Test
+    void shouldReturn400WhenRegisteringNameWithControlCharacterOrOnlyInvisibleCharacters() throws Exception {
+        // Arrange
+        var withNul = """
+                {"name": "Ana\\u0000Souza", "email": "ana@atlasroute.com", "password": "%s"}
+                """.formatted(PASSWORD);
+        var invisible = """
+                {"name": "\\u00a0\\u200b", "email": "ana@atlasroute.com", "password": "%s"}
+                """.formatted(PASSWORD);
+
+        // Act
+        var nulResult = mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON).content(withNul));
+        var invisibleResult = mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON).content(invisible));
+
+        // Assert
+        nulResult.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("name"));
+        invisibleResult.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("name"));
+        assertThat(userRepository.count()).isZero();
+    }
+
     private String register(String name, String email) throws Exception {
         var body = """
                 {"name": "%s", "email": "%s", "password": "%s"}

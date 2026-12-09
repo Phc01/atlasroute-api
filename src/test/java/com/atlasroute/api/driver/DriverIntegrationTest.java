@@ -239,6 +239,76 @@ class DriverIntegrationTest {
         forbidden.andExpect(status().isForbidden());
     }
 
+    @Test
+    void shouldReturn400ForControlCharacterOrInvisibleNameOnCreateAndUpdate() throws Exception {
+        // Arrange: U+0000 dava 500 (o PostgreSQL recusa) e NBSP/ZWSP passavam como nome
+        var ana = user("ana", Role.DRIVER);
+        var anaId = id(postDriver(ana.getId(), "Ana", "12345678901"));
+        var carla = user("carla", Role.DRIVER);
+
+        // Act
+        var createWithNul = postDriver(carla.getId(), "Carla\\u0000Lima", "98765432100");
+        var createInvisible = postDriver(carla.getId(), "\\u00a0\\u200b", "98765432100");
+        var updateWithNul = putDriver(anaId, "Ana\\u0000Souza", "12345678901");
+
+        // Assert
+        createWithNul.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("name"));
+        createInvisible.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("name"));
+        updateWithNul.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("name"));
+        assertThat(driverRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldNormalizeUnicodeSpacesInName() throws Exception {
+        // Arrange
+        var ana = user("ana", Role.DRIVER);
+
+        // Act
+        var created = postDriver(ana.getId(), "\\u00a0Ana\\u00a0\\u00a0Souza\\u200b", "12345678901");
+
+        // Assert
+        created.andExpect(status().isCreated()).andExpect(jsonPath("$.name").value("Ana Souza"));
+    }
+
+    @Test
+    void shouldReturn400WhenUserIdIsFractionalOrText() throws Exception {
+        // Arrange: com ACCEPT_FLOAT_AS_INT, 9.9 virava o usuário 9
+        var ana = user("ana", Role.DRIVER);
+        var fractional = """
+                {"userId": %s.9, "name": "Ana", "licenseNumber": "12345678901"}
+                """.formatted(ana.getId());
+        var text = """
+                {"userId": "%s", "name": "Ana", "licenseNumber": "12345678901"}
+                """.formatted(ana.getId());
+
+        // Act
+        var fractionalResult = mockMvc.perform(post(DRIVERS).header(HttpHeaders.AUTHORIZATION, admin)
+                .contentType(MediaType.APPLICATION_JSON).content(fractional));
+        var textResult = mockMvc.perform(post(DRIVERS).header(HttpHeaders.AUTHORIZATION, admin)
+                .contentType(MediaType.APPLICATION_JSON).content(text));
+
+        // Assert
+        fractionalResult.andExpect(status().isBadRequest());
+        textResult.andExpect(status().isBadRequest());
+        assertThat(driverRepository.count()).isZero();
+    }
+
+    @Test
+    void shouldReturnSameTimestampsOnCreateAndRead() throws Exception {
+        // Arrange
+        var ana = user("ana", Role.DRIVER);
+        var created = postDriver(ana.getId(), "Ana", "12345678901").andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int id = JsonPath.read(created, "$.id");
+
+        // Act
+        var read = mockMvc.perform(get(DRIVERS + "/" + id).header(HttpHeaders.AUTHORIZATION, admin))
+                .andReturn().getResponse().getContentAsString();
+
+        // Assert
+        assertThat(read).isEqualTo(created);
+    }
+
     private ResultActions postDriver(Long userId, String name, String license) throws Exception {
         var body = """
                 {"userId": %d, "name": "%s", "licenseNumber": "%s"}

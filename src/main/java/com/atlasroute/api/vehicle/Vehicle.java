@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
@@ -18,6 +19,8 @@ import java.util.regex.Pattern;
 public class Vehicle {
 
     public static final String PLATE_PATTERN = "^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$";
+    public static final int WEIGHT_SCALE = 2;
+    public static final int VOLUME_SCALE = 3;
 
     private static final Pattern TYPED_PLATE = Pattern.compile("^[A-Za-z]{3}-?[0-9][A-Za-z0-9][0-9]{2}$");
 
@@ -48,9 +51,7 @@ public class Vehicle {
 
     public Vehicle(String plate, BigDecimal weightCapacityKg, BigDecimal volumeCapacityM3, Instant now) {
         Objects.requireNonNull(now, "now");
-        this.plate = normalizePlate(plate);
-        this.weightCapacityKg = Objects.requireNonNull(weightCapacityKg, "weightCapacityKg");
-        this.volumeCapacityM3 = Objects.requireNonNull(volumeCapacityM3, "volumeCapacityM3");
+        apply(plate, weightCapacityKg, volumeCapacityM3);
         this.active = true;
         this.createdAt = now;
         this.updatedAt = now;
@@ -65,10 +66,20 @@ public class Vehicle {
     }
 
     public void update(String plate, BigDecimal weightCapacityKg, BigDecimal volumeCapacityM3, Instant now) {
-        this.plate = normalizePlate(plate);
-        this.weightCapacityKg = Objects.requireNonNull(weightCapacityKg, "weightCapacityKg");
-        this.volumeCapacityM3 = Objects.requireNonNull(volumeCapacityM3, "volumeCapacityM3");
-        this.updatedAt = Objects.requireNonNull(now, "now");
+        Objects.requireNonNull(now, "now");
+        apply(plate, weightCapacityKg, volumeCapacityM3);
+        this.updatedAt = now;
+    }
+
+    private void apply(String plate, BigDecimal weightCapacityKg, BigDecimal volumeCapacityM3) {
+        String normalizedPlate = normalizePlate(plate);
+        BigDecimal weight = Objects.requireNonNull(weightCapacityKg, "weightCapacityKg")
+                .setScale(WEIGHT_SCALE, RoundingMode.UNNECESSARY);
+        BigDecimal volume = Objects.requireNonNull(volumeCapacityM3, "volumeCapacityM3")
+                .setScale(VOLUME_SCALE, RoundingMode.UNNECESSARY);
+        this.plate = normalizedPlate;
+        this.weightCapacityKg = weight;
+        this.volumeCapacityM3 = volume;
     }
 
     public void deactivate(Instant now) {

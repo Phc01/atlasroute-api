@@ -36,8 +36,8 @@ public record CustomerRequest(
 ) {
 
     public CustomerRequest {
-        name = name == null ? null : name.strip();
-        address = address == null ? null : address.strip();
+        name = TextRules.normalizeSpaces(name);
+        address = TextRules.normalizeSpaces(address);
         latitude = latitude == null ? null : latitude.stripTrailingZeros();
         longitude = longitude == null ? null : longitude.stripTrailingZeros();
     }
